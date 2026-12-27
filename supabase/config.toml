@@ -1,0 +1,9 @@
+# Supabase CLI settings used when deploying the Edge Functions.
+# `payments` checks the user's JWT itself, and also accepts Razorpay webhooks
+# (which have no JWT and are authenticated by HMAC signature instead).
+
+[functions.admin-users]
+verify_jwt = true
+
+[functions.payments]
+verify_jwt = false

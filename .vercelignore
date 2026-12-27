@@ -1,0 +1,9 @@
+# Not needed on the public website
+supabase/
+tests/
+docs/
+serve.ps1
+HANDOFF.md
+README.md
+.env
+.env.*

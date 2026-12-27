@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>JEE Main 2027 — automated tests</title>
+  <style>
+    body { font: 14px/1.5 "Segoe UI", Arial, sans-serif; margin: 24px; color: #33414f; }
+    h1 { color: #152238; margin-bottom: 4px; }
+    #summary { font-size: 1.1rem; font-weight: 700; margin: 12px 0; padding: 10px 14px; border-radius: 7px; background: #eef4fb; }
+    #summary.pass { background: #e6f5ec; color: #1e8a4c; } #summary.fail { background: #fbeaea; color: #c0392b; }
+    .suite { margin: 14px 0 4px; font-weight: 700; color: #152238; }
+    .t { padding: 2px 0 2px 14px; } .ok::before { content: "✔ "; color: #1e8a4c; } .bad::before { content: "✘ "; color: #c0392b; }
+    .bad { color: #c0392b; } pre { background: #fbeaea; padding: 6px 10px; margin: 4px 0 4px 14px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>JEE Main 2027 — automated tests</h1>
+  <div>Runs in the browser; no Node needed. Serve the project with <code>.\serve.ps1</code> and open <code>/tests/</code>.</div>
+  <div id="summary">Running…</div>
+  <div id="out"></div>
+  <script type="module" src="tests.js"></script>
+</body>
+</html>
