@@ -1,0 +1,75 @@
+# Roadmap — JEE Main 2027 Examination Portal (DTC)
+
+Last updated: 2026-12-27. Keep this file current. The `update-memory` skill (`.claude/skills/update-memory/SKILL.md`) refreshes it at the end of every chat.
+
+Status key: ✅ done · 🟡 in progress / partly verified · ⬜ not started
+
+---
+
+## Phase 0 — Build (✅ done, demo mode)
+
+| Item | Status | Notes |
+|---|---|---|
+| Single-page app (HTML/CSS/JS, `index.html`) with DTC branding | ✅ | Logo `assets/dtc-logo.png`. Colours navy `#0e1a2c`, blue `#1f5fa8`, orange `#e07b1f` |
+| Student self-registration and login | ✅ | Demo mode uses localStorage. The Supabase Auth path is written but not yet run |
+| CBT exam screen: timer ring, palette (answered / not answered / marked), skip and return, keyboard shortcuts, full screen | ✅ | The timer is set by the server and keeps running while the student is away, as in the real JEE |
+| Resume where the student left off, autosave, offline queue | ✅ | |
+| Summary after submit, result page, solutions | ✅ | |
+| 100 paper sets JEE27-001…100 (Maths, Physics, Chemistry) | ✅ | Generated from templates. The admin "paper key" keeps them private |
+| "JEE 2027 Answer" tab (answers and method for each paper code) | ✅ | Admin only, or students after results are published |
+| Plans: ₹100 for 5 papers, ₹500 unlimited | ✅ | |
+| UPI payment to `namitshukla008@okhdfcbank` with QR, UTR entry and admin approval | ✅ | Migration `20261227000002_upi_payments.sql` |
+| Razorpay (optional) | ✅ | Code written, but switched off (`RAZORPAY_ENABLED: false`) |
+| Admin: dashboard charts, questions, exams, students, results, answers, payments, audit log | ✅ | |
+| Security: row-level security on every table, server functions only, no service key in the frontend, CSV-injection-safe export | ✅ | See `docs/SECURITY.md` |
+| Tests at `/tests/` | ✅ | 42/42 passing (demo backend) |
+| `start.bat` / `update.bat` / `backup.bat` | ✅ | |
+| Git and GitHub (`namit0101/JEE-Test-2027`, branch `main`) | ✅ | Latest pushed commit is 5d78b27 |
+
+## Phase 1 — Go live (⬜ next; needs Amit's accounts)
+
+1. ⬜ **Check the UPI QR with a real phone.** Scan it in GPay or PhonePe, check the name and ₹100, then cancel.
+2. ⬜ **Create the Supabase project.** Run `supabase/migrations/20261227000001_schema.sql`, then `…000002_upi_payments.sql`, in that order.
+3. ⬜ Deploy the Edge Functions `admin-users` and `payments`, and set their secrets (the service key stays only in Supabase).
+4. ⬜ Fill in `js/config.js` with `SUPABASE_URL` and the **anon** key only. Create the first admin (README §3.3).
+5. ⬜ Load the 100 paper sets into the real database (README §3.7). Set a secret paper key.
+6. ⬜ Run the full flow end to end on real Supabase: register, pay by UPI, admin approves, take a paper, resume, submit, see the result.
+7. ⬜ Deploy to Vercel (README §4). Check the CSP headers and the site on a phone.
+8. ⬜ Optional: a custom domain, such as a subdomain of dtcmfg.com.
+
+## Phase 2 — Exam content and accuracy (⬜)
+
+- ⬜ **Check the pattern against the official NTA JEE Main 2027 information bulletin once it is published.** Today's settings are 75 questions (25 per subject, 20 MCQ + 5 numerical), 300 marks, 180 minutes, +4 / −1. They follow earlier years and are **not** claimed as the 2027 pattern. Every number can be changed per exam.
+- ⬜ Get the generated questions reviewed by a teacher, or replace them with a hand-made question bank (import via the admin Questions page).
+- ⬜ Diagrams and images in questions.
+- ⬜ A chapter tag on every question, for chapter-wise analysis.
+
+## Phase 3 — Payments and legal (⬜)
+
+- ⬜ A faster UPI check: match UTRs against the bank statement CSV, or switch on Razorpay or another gateway for automatic confirmation.
+- ⬜ Receipts and invoices. Check GST with an accountant.
+- ⬜ Terms, Privacy Policy and a Refund Policy page. India's DPDP Act applies because the site collects students' data.
+- ⬜ Consent from a parent or guardian for students under 18.
+
+## Phase 4 — Student features (⬜ ideas)
+
+- ⬜ Chapter-wise and topic-wise practice tests.
+- ⬜ An estimated percentile and rank (clearly marked as an estimate).
+- ⬜ Leaderboard (optional, with privacy controls).
+- ⬜ Hindi language option.
+- ⬜ Installable mobile app (PWA).
+- ⬜ Email or WhatsApp messages: payment approved, results published.
+
+## Phase 5 — Operations (⬜)
+
+- ⬜ Scheduled Supabase backups, plus a monthly restore test.
+- ⬜ Error monitoring and uptime checks.
+- ⬜ Limits on login and payment attempts. Check Supabase Auth settings: email confirmation, password rules.
+- ⬜ A load test before a big mock-test day (many students starting at the same time).
+- ⬜ A security review before launch (agent: `security-engineer`).
+
+## Open questions for Amit
+
+- The original specification stopped at section 7 ("Security architecture: role-based access control"). Are there sections 8 and later?
+- Should the timer pause when a student closes the tab, or keep running as in the real exam? It keeps running today.
+- Who approves UPI payments day to day, and how fast?
