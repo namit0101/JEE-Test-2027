@@ -4,8 +4,7 @@ New chat: open Claude Code in `N:\JEE Exam 2027` and paste the prompt from `docs
 Read in this order: `CLAUDE.md` → this file → `docs/ROADMAP.md` → `docs/SECURITY.md`.
 
 ## Status (2026-12-27)
-Phase 0 (build) is done and trial-run in demo mode in the browser. The tests at `/tests/` passed 42/42 after the UPI work
-(they were not re-run after this memory update, which changed only docs). The latest pushed commit is `5d78b27` (UPI payments),
+Phase 0 (build) is done and trial-run in demo mode in the browser. The tests at `/tests/` pass 49/49 (after the About / Contact / chatbot work). The latest pushed commit is `5d78b27` (UPI payments),
 and GitHub `main` matched the laptop at that point. The next step is **Phase 1, go live** in `docs/ROADMAP.md`.
 
 ## Environment
@@ -22,6 +21,7 @@ and GitHub `main` matched the laptop at that point. The next step is **Phase 1, 
 - The QR library (qrcode-generator 1.4.4) loads from jsdelivr with an SRI hash. `vercel.json`'s CSP allows it.
 
 ## Recent changes (newest first)
+- 2026-12-27: Public **About** page (the landing page for visitors, "by a student, for students", Namit Shukla), a **Contact us** page (9325735442, namitshukla008@gmail.com, a mailto form) and a **help guide chatbot** that finds a student's test. Owner details live in `js/lib/site-info.js`. Also fixed the ☰ menu button showing on wide screens. Tests 49/49.
 - 2026-12-27: Added `CLAUDE.md`, `docs/ROADMAP.md`, `docs/NEXT-CHAT-PROMPT.md` and the `.claude/skills/update-memory` skill.
 - 2026-12-27: UPI payments with admin approval. New migration `20261227000002_upi_payments.sql` (commit 5d78b27).
 - 2026-12-27: `start.bat`, `update.bat`, `backup.bat`, `.gitattributes` (commit c591d1e).
@@ -30,6 +30,8 @@ and GitHub `main` matched the laptop at that point. The next step is **Phase 1, 
 - 2026-12-27: First commit 60f9d54: the whole portal, 100 paper sets, the JEE 2027 Answer tab, registration, plans, resume.
 
 ## Not done / not verified
+- The Contact form opens the visitor's email app (mailto). Whether it opens correctly on every phone has not been tried. The chatbot was tested in demo mode only.
+- Owner details: only the name, phone and email are filled in. `city`, `school` and `photo` in `js/lib/site-info.js` are empty (hidden) until Amit gives them.
 - **The UPI QR has not been scanned with a real phone.** Scan it in GPay or PhonePe, check the name and amount, then cancel.
 - The Supabase path (`js/api/supabase.js`, both SQL migrations, both Edge Functions) is written but **not run against a real
   Supabase project**. Run the migrations in order, 000001 then 000002.

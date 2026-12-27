@@ -13,6 +13,12 @@ A browser-based computer-based-test (CBT) platform for JEE Main 2027 Paper 1 pra
 
 ## 1. Features
 
+**Everyone (no sign-in needed)**
+- **About** page (`#/about`, the home page for visitors): "made by a student, for students", by Namit Shukla — how it works, features, exam pattern, about the maker.
+- **Contact us** page (`#/contact`): phone (tap to call), email, and a message form that opens the visitor's own email app (nothing is stored on the site).
+- **Help guide chatbot** (the orange "Need help?" button): answers common questions (finding a test, new students, paying by UPI, resuming, results, timer, palette, pattern, contact). For a signed-in student it looks up their own papers: type "JEE27-014" or "where is my test" and it shows the right Resume / Open / Result button. It runs in the browser with keyword rules, with no AI service, so nothing typed is sent anywhere. It is hidden during the exam and in the admin panel.
+- Your name, phone and email are kept in **one file**, `js/lib/site-info.js`. Change them there, and you can also add `city`, `school` and `photo`.
+
 **Student**
 - Self-registration, sign in, forgot / reset password, change password.
 - 100 full-length paper sets (`JEE27-001` … `JEE27-100`) plus any exams the admin creates.
@@ -162,6 +168,9 @@ css/app.css, css/cbt.css   DTC-branded styles (portal, exam screen)
 assets/dtc-logo.png
 js/app.js                  router, menus, role guards
 js/config.js               Supabase URL + anon key (empty = demo mode)
+js/lib/site-info.js        owner details shown on About / Contact (public)
+js/lib/guide-bot.js        help guide chatbot (rules + UI)
+js/views/public.js         About (overview) and Contact pages
 js/api/                    supabase.js (live), demo.js + demo-seed.js (demo)
 js/lib/                    scoring, palette, timer, csv, charts, papers (100-set generator), dom helpers
 js/views/admin/            dashboard, questions, exams, students, results, answers, payments, audit

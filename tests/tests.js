@@ -4,6 +4,8 @@ import { STATUS, statusOf, countStatuses } from '../js/lib/palette.js';
 import { createServerClock, remainingMs, formatHMS } from '../js/lib/timer.js';
 import { toCSV } from '../js/lib/csv.js';
 import { generatePaper, paperCode, setNoFromCode, SET_COUNT, DEMO_SALT, TEMPLATES, fmt } from '../js/lib/papers.js';
+import { parsePaperNo, intentOf, reply, describeMine, codeOf } from '../js/lib/guide-bot.js';
+import { OWNER, mailLink, telLink } from '../js/lib/site-info.js';
 
 const out = document.getElementById('out');
 const results = { pass: 0, fail: 0, failures: [] };
@@ -393,6 +395,89 @@ suite('Demo backend: full student journey (register → pay → exam → resume 
   test('cleanup: restore your own demo data', () => {
     if (backupDb === null) localStorage.removeItem(DB_KEY); else localStorage.setItem(DB_KEY, backupDb);
     if (backupSession === null) sessionStorage.removeItem('jee2027-demo-session'); else sessionStorage.setItem('jee2027-demo-session', backupSession);
+  });
+});
+
+suite('Help guide chatbot', (test) => {
+  test('reads paper codes in many forms', () => {
+    eq(parsePaperNo('where is JEE27-014'), 14);
+    eq(parsePaperNo('jee 27 7'), 7);
+    eq(parsePaperNo('open paper 100'), 100);
+    eq(parsePaperNo('set no. 3 please'), 3);
+    eq(parsePaperNo('paper 0'), null);
+    eq(parsePaperNo('paper 101'), null);
+    eq(parsePaperNo('I scored 250 marks'), null);
+    eq(codeOf(5), 'JEE27-005');
+  });
+  test('understands common student questions', () => {
+    const cases = {
+      'where is my test': 'find', 'help me find my test': 'find', 'i cant locate my paper': 'find',
+      'I am new, how do I start': 'newbie', 'how to register': 'newbie',
+      'how do I pay': 'pay', 'payment pending since morning': 'pay', 'where do I enter UTR number': 'pay', 'what is the price': 'pay',
+      'my internet went off during the exam': 'resume', 'resume my test': 'resume',
+      'negative marking?': 'pattern', 'keyboard shortcuts': 'palette', 'how to mark for review': 'palette',
+      'answer key': 'results', 'when will result come': 'results', 'show my history': 'results',
+      'how much time do I get': 'timer', 'I want to talk to Namit': 'contact', 'phone number': 'contact',
+      'forgot password': 'login', 'hello': 'greet', 'hi where is my test': 'find', 'thanks': 'thanks',
+      'who made this site': 'about', 'JEE27-020': 'code', 'asdfgh': 'unknown',
+    };
+    for (const [q, want] of Object.entries(cases)) eq(intentOf(q), want, `"${q}"`);
+  });
+  test('visitors are told to sign in; students get a lookup of their own papers', () => {
+    const anon = reply('where is my test', { role: null });
+    assert(!anon.lookup, 'no lookup for visitors');
+    assert(anon.actions.some((a) => a.route === '/login'), 'offers sign in');
+    const stu = reply('where is my test', { role: 'student' });
+    eq(stu.lookup, { type: 'mine' });
+    eq(reply('paper 14', { role: 'student' }).lookup, { type: 'code', no: 14 });
+    assert(!reply('paper 14', { role: null }).lookup, 'no lookup for visitors by code');
+  });
+  test('contact reply carries the owner\'s phone and email', () => {
+    const r = reply('contact', {});
+    assert(r.lines.join(' ').includes(OWNER.phoneDisplay), 'phone shown');
+    assert(r.lines.join(' ').includes(OWNER.email), 'email shown');
+    eq(OWNER.phone, '9325735442'); eq(OWNER.email, 'namitshukla008@gmail.com');
+    eq(telLink(), 'tel:+919325735442');
+    eq(mailLink('A&B', 'x y'), 'mailto:namitshukla008@gmail.com?subject=A%26B&body=x%20y');
+  });
+  test('every reply has text, and button routes are real pages', () => {
+    const known = /^\/(about|contact|login|register|forgot|student(\/(plans|papers|history))?|admin\/(exams|answers(\/JEE27-\d{3})?))$/;
+    for (const q of ['hi', 'find', 'new', 'pay', 'resume', 'result', 'timer', 'palette', 'pattern', 'contact', 'about this', 'password', 'zzz', 'paper 9'])
+      for (const role of [null, 'student', 'admin']) {
+        const r = reply(q, { role });
+        assert(r.lines.length > 0, `${q}/${role} has text`);
+        for (const a of r.actions) assert(a.ask || a.href || known.test(a.route), `${q}/${role} route ${a.route}`);
+      }
+  });
+  test('describeMine: resume, start, no credits, completed, missing', () => {
+    const stateOf = (e) => e._st;
+    const mk = (n, st, extra = {}) => ({ id: 'e' + n, paper_code: codeOf(n), is_paid: true, unlocked: false, _st: st, attempt: st === 'available' ? null : { id: 'a' + n }, results_published: false, ...extra });
+    const exams = [mk(1, 'in_progress'), mk(2, 'completed', { results_published: true }), mk(3, 'available'), mk(4, 'completed')];
+    const credits = { entitlement: { credits: 2, unlimited: false } };
+    const none = { entitlement: { credits: 0, unlimited: false } };
+    const all = describeMine(exams, credits, { stateOf });
+    assert(all.actions[0].route === '/attempt/a1', 'resume first');
+    assert(all.lines.join(' ').includes('JEE27-001'), 'names in-progress paper');
+    eq(describeMine(exams, credits, { stateOf, no: 1 }).actions[0].route, '/attempt/a1');
+    eq(describeMine(exams, credits, { stateOf, no: 2 }).actions[0].route, '/student/result/a2');
+    eq(describeMine(exams, credits, { stateOf, no: 4 }).actions[0].route, '/student/summary/a4');
+    eq(describeMine(exams, credits, { stateOf, no: 3 }).actions[0].route, '/student/exam/e3');
+    eq(describeMine(exams, none, { stateOf, no: 3 }).actions[0].route, '/student/plans');
+    eq(describeMine(exams, credits, { stateOf, no: 50 }).actions[0].route, '/student/papers');
+  });
+  test('describeMine on real demo data only sees the signed-in student\'s papers', async () => {
+    const { createDemoApi } = await import('../js/api/demo.js');
+    const api = createDemoApi();
+    const prevSession = sessionStorage.getItem('jee2027-demo-session');
+    const { examState } = await import('../js/views/student/home.js');
+    await api.auth.signIn('student1@demo.local', 'Student@2027');
+    const exams = await api.student.myExams();
+    const r = describeMine(exams, await api.student.account(), { stateOf: examState });
+    assert(r.lines.length >= 2 && r.actions.some((a) => a.route === '/student/papers'), 'summary + papers button');
+    const one = describeMine(exams, await api.student.account(), { stateOf: examState, no: 1 });
+    assert(one.actions.length === 1, 'one action for JEE27-001');
+    await api.auth.signOut();
+    if (prevSession) sessionStorage.setItem('jee2027-demo-session', prevSession);
   });
 });
 

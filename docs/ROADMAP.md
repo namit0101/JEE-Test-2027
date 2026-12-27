@@ -22,8 +22,9 @@ Status key: ✅ done · 🟡 in progress / partly verified · ⬜ not started
 | Razorpay (optional) | ✅ | Code written, but switched off (`RAZORPAY_ENABLED: false`) |
 | Admin: dashboard charts, questions, exams, students, results, answers, payments, audit log | ✅ | |
 | Security: row-level security on every table, server functions only, no service key in the frontend, CSV-injection-safe export | ✅ | See `docs/SECURITY.md` |
-| Tests at `/tests/` | ✅ | 42/42 passing (demo backend) |
+| Tests at `/tests/` | ✅ | 49/49 passing (demo backend) |
 | `start.bat` / `update.bat` / `backup.bat` | ✅ | |
+| Public About page (by a student, for students), Contact us, help guide chatbot | ✅ | Demo-tested. Owner details in `js/lib/site-info.js` |
 | Git and GitHub (`namit0101/JEE-Test-2027`, branch `main`) | ✅ | Latest pushed commit is 5d78b27 |
 
 ## Phase 1 — Go live (⬜ next; needs Amit's accounts)
@@ -53,6 +54,8 @@ Status key: ✅ done · 🟡 in progress / partly verified · ⬜ not started
 
 ## Phase 4 — Student features (⬜ ideas)
 
+- ⬜ Add Amit's city, school and photo to the About page (`js/lib/site-info.js`) once he shares them.
+- ⬜ Optional: a WhatsApp button on Contact (only if 9325735442 is on WhatsApp).
 - ⬜ Chapter-wise and topic-wise practice tests.
 - ⬜ An estimated percentile and rank (clearly marked as an estimate).
 - ⬜ Leaderboard (optional, with privacy controls).
