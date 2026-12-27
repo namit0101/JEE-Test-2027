@@ -1,9 +1,9 @@
 // Public frontend configuration.
-//
+// SUPABASE_URL: 'https://dycqkpctzrnwzpyyzozv.supabase.co',
 // Only the Supabase project URL and the *anon* (public) key belong here.
 // The anon key is safe in a browser because every table is protected by
 // Row Level Security. NEVER put the service_role key in any frontend file.
-//
+//SUPABASE_ANON_KEY: 'sb_publishable_Ogdjyl92fyfavDFfCLz-CA_57abliLv',
 // Leave SUPABASE_URL empty to run in DEMO MODE (data kept only in this browser).
 
 export const CONFIG = {
