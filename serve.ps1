@@ -11,7 +11,7 @@ $mime = @{
   '.jpeg' = 'image/jpeg'; '.gif' = 'image/gif'; '.svg' = 'image/svg+xml'; '.webp' = 'image/webp'; '.ico' = 'image/x-icon'
   '.md' = 'text/plain; charset=utf-8'; '.txt' = 'text/plain; charset=utf-8'
 }
-$blocked = @('.ps1', '.sql', '.ts', '.toml', '.env')
+$blocked = @('.ps1', '.sql', '.ts', '.toml', '.env', '.bat', '.cmd', '.zip')
 
 $listener = [System.Net.HttpListener]::new()
 $listener.Prefixes.Add("http://127.0.0.1:$Port/")
