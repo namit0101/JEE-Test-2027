@@ -10,4 +10,13 @@ export const CONFIG = {
   SUPABASE_URL: '',        // e.g. 'https://abcdefghijkl.supabase.co'
   SUPABASE_ANON_KEY: '',   // Project Settings -> API -> anon public key
   APP_NAME: 'JEE Main 2027 — Examination Portal',
+
+  // Payments. UPI: students pay to this UPI ID (QR code or UPI app), enter the
+  // 12-digit UTR / reference number, and an admin approves it under
+  // Admin -> Payments & Plans before credits are added.
+  UPI_ID: 'namitshukla008@okhdfcbank',
+  UPI_PAYEE_NAME: 'JEE Main 2027 Portal',
+  // Razorpay (card / net banking, automatic confirmation). Turn on only after the
+  // Razorpay keys are set as Supabase secrets — see README section 3.5.
+  RAZORPAY_ENABLED: false,
 };

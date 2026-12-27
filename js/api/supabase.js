@@ -159,6 +159,8 @@ export function createSupabaseApi(config) {
         return unwrap(await sb.from('payments').select('*, profiles(full_name, email, student_code)').order('created_at', { ascending: false }).limit(500))
           .map((p) => ({ ...p, name: p.profiles?.full_name, email: p.profiles?.email, code: p.profiles?.student_code }));
       },
+      reviewUpiPayment: (paymentId, approve, note = '') =>
+        rpc('admin_review_upi_payment', { p_payment: paymentId, p_approve: !!approve, p_note: note || null }),
       async listPlans() { return unwrap(await sb.from('plans').select('*').order('sort_order')); },
       async savePlan(p) { return unwrap(await sb.from('plans').update({ name: p.name, price_paise: p.price_paise, is_active: p.is_active }).eq('code', p.code).select().single()); },
 
@@ -229,6 +231,8 @@ export function createSupabaseApi(config) {
       myResult: (attemptId) => rpc('my_result', { p_attempt: attemptId }),
       attemptSummary: (attemptId) => rpc('my_attempt_summary', { p_attempt: attemptId }),
       account: () => rpc('my_account'),
+      /** Reports a UPI payment (UTR). Credits are added only after an admin approves it. */
+      submitUpiPayment: (planCode, utr) => rpc('submit_upi_payment', { p_plan: planCode, p_utr: utr }),
 
       /** Opens Razorpay Checkout; resolves after the server has verified the payment. */
       async buyPlan(planCode) {

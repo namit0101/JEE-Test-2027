@@ -365,6 +365,23 @@ export function createDemoApi() {
           return { ...p, name: u.full_name, email: u.email, code: u.student_code };
         }));
       },
+      async reviewUpiPayment(paymentId, approve, note = '') {
+        const admin = requireAdmin();
+        const pay = db.payments.find((p) => p.id === paymentId) || fail('Payment not found');
+        if (pay.method !== 'upi') fail('Only UPI payments are reviewed here');
+        if (pay.status !== 'pending') fail(`This payment was already ${pay.status}`);
+        Object.assign(pay, { status: approve ? 'paid' : 'rejected', paid_at: approve ? nowIso() : null,
+          reviewed_by: admin.id, reviewed_at: nowIso(), review_note: String(note || '').trim() || null });
+        if (approve) {
+          const u = db.users.find((x) => x.id === pay.student_id);
+          const plan = db.plans.find((p) => p.code === pay.plan_code);
+          if (u && plan) { if (plan.paper_credits === null) u.unlimited = true; else u.credits = (u.credits || 0) + plan.paper_credits; }
+        }
+        audit(approve ? 'upi_approved' : 'upi_rejected', 'payments', pay.id,
+          { plan: pay.plan_code, amount_paise: pay.amount_paise, utr: pay.utr, note: pay.review_note });
+        save();
+        return delay({ ok: true });
+      },
       async listPlans() { requireAdmin(); return delay(db.plans); },
       async savePlan(p) {
         requireAdmin();
@@ -524,12 +541,31 @@ export function createDemoApi() {
           payments: db.payments.filter((p) => p.student_id === u.id).sort((x, y) => y.created_at.localeCompare(x.created_at)),
         });
       },
+      /** Reports a UPI payment (UTR). Same rules as the server's submit_upi_payment. */
+      async submitUpiPayment(planCode, utr) {
+        const u = requireUser();
+        if (u.role !== 'student') fail('Students only');
+        const plan = db.plans.find((p) => p.code === planCode && p.is_active) || fail('Unknown plan');
+        if (u.unlimited) fail('You already have the Unlimited plan');
+        const ref = String(utr || '').trim().toUpperCase();
+        if (!/^[A-Z0-9]{10,35}$/.test(ref)) fail('Enter the UTR / UPI reference number exactly as shown in your UPI app (12 digits)');
+        if (db.payments.some((p) => (p.utr || '').toUpperCase() === ref)) fail('This UTR has already been submitted');
+        if (db.payments.filter((p) => p.student_id === u.id && p.status === 'pending').length >= 3) {
+          fail('You already have 3 payments waiting for approval. Please wait for them to be checked.');
+        }
+        const pay = { id: uid(), student_id: u.id, plan_code: plan.code, amount_paise: plan.price_paise, currency: 'INR',
+          method: 'upi', utr: ref, status: 'pending', created_at: nowIso(), paid_at: null };
+        db.payments.push(pay);
+        audit('upi_submitted', 'payments', pay.id, { plan: plan.code, amount_paise: plan.price_paise, utr: ref });
+        save();
+        return delay(pay.id);
+      },
       /** Demo only: simulates a successful Razorpay payment. No money moves. */
       async demoPay(planCode, succeed = true) {
         const u = requireUser();
         const plan = db.plans.find((p) => p.code === planCode && p.is_active) || fail('Unknown plan');
         if (u.unlimited) fail('You already have the Unlimited plan');
-        const pay = { id: uid(), student_id: u.id, plan_code: plan.code, amount_paise: plan.price_paise, currency: 'INR',
+        const pay = { id: uid(), student_id: u.id, plan_code: plan.code, amount_paise: plan.price_paise, currency: 'INR', method: 'razorpay',
           razorpay_order_id: `order_demo_${uid().slice(0, 8)}`, razorpay_payment_id: succeed ? `pay_demo_${uid().slice(0, 8)}` : null,
           status: succeed ? 'paid' : 'failed', created_at: nowIso(), paid_at: succeed ? nowIso() : null };
         db.payments.push(pay);

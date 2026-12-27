@@ -331,6 +331,46 @@ suite('Demo backend: full student journey (register → pay → exam → resume 
     const ex = (await api.student.myExams()).find((e) => e.id === other.id);
     eq(ex.attempt.status, 'submitted');
   });
+  test('UPI: payment waits for admin approval; UTR checks; approve adds credits; reject adds none', async () => {
+    const before = (await api.student.account()).entitlement.credits;
+    await rejects(api.student.submitUpiPayment('PACK5', '12ab'), /UTR/);
+    await rejects(api.student.submitUpiPayment('PACK5', '4123-4567-8901'), /UTR/);
+    const utr = String(Date.now()).slice(-12).padStart(12, '7');
+    const id = await api.student.submitUpiPayment('PACK5', ` ${utr} `);
+    await rejects(api.student.submitUpiPayment('PACK5', utr), /already been submitted/);
+    await rejects(api.admin.reviewUpiPayment(id, true), /Admins only/);
+    let acc = await api.student.account();
+    eq(acc.entitlement.credits, before, 'no credits before approval');
+    eq(acc.payments.find((p) => p.id === id).status, 'pending');
+    const rejUtr = `${utr.slice(0, 11)}${(Number(utr.slice(-1)) + 1) % 10}`;
+    const rejId = await api.student.submitUpiPayment('PACK5', rejUtr);
+
+    await api.auth.signOut();
+    await api.auth.signIn('admin@demo.local', 'Admin@2027');
+    const list = await api.admin.listPayments();
+    eq(list.find((p) => p.id === id).utr, utr);
+    await api.admin.reviewUpiPayment(id, true, 'seen in bank');
+    await rejects(api.admin.reviewUpiPayment(id, true), /already paid/);
+    await api.admin.reviewUpiPayment(rejId, false, 'UTR not found');
+    assert((await api.admin.auditLog()).some((l) => l.action === 'upi_approved'), 'audit entry');
+    await api.auth.signOut();
+    await api.auth.signIn(email, 'Testing@123');
+
+    acc = await api.student.account();
+    eq(acc.entitlement.credits, before + 5, 'approved plan adds 5 credits');
+    eq(acc.payments.find((p) => p.id === rejId).status, 'rejected');
+    eq(acc.payments.find((p) => p.id === rejId).review_note, 'UTR not found');
+  });
+  test('UPI link and QR code are built for the configured UPI ID', async () => {
+    const { upiLink, qrSvg, UPI_ID, UPI_ENABLED } = await import('../js/lib/upi.js');
+    assert(UPI_ENABLED, 'UPI ID in js/config.js looks invalid');
+    const link = upiLink({ amountPaise: 10000, note: 'JEE27 PACK5 JEE27-S00001' });
+    const q = new URLSearchParams(link.split('?')[1]);
+    eq(link.startsWith('upi://pay?'), true); eq(q.get('pa'), UPI_ID); eq(q.get('am'), '100.00'); eq(q.get('cu'), 'INR');
+    eq(q.get('tn'), 'JEE27 PACK5 JEE27-S00001');
+    const svg = await qrSvg(link);
+    assert(svg.querySelector('path').getAttribute('d').length > 500, 'QR drawn');
+  });
   test('₹500 Unlimited plan: papers no longer use credits', async () => {
     await api.student.demoPay('UNLIMITED', true);
     const before = (await api.student.account()).entitlement;

@@ -34,6 +34,12 @@ The generator code is public, so each set is salted with a secret **paper key** 
 - Payments are verified with Razorpay's HMAC-SHA256 signature using a constant-time comparison, both on the checkout callback and on the webhook.
 - `_apply_payment` can only be called by the service role, and is idempotent, so a payment can never be counted twice.
 
+## UPI payments (manual approval)
+- A student's UTR only creates a payment marked **pending**. Credits are added only when an admin approves it through `admin_review_upi_payment`, which is admin-only, locks the row, works once per payment, and is audited.
+- Each UTR is unique across all payments, so one bank payment cannot be claimed twice. A student can have at most 3 pending payments.
+- The QR code library is loaded with a Subresource Integrity checksum, so a changed copy of it cannot display a different UPI ID.
+- The UPI ID is public by design (it is shown to every student). It cannot be used to take money out of the account.
+
 ## Other protections
 - All user text is inserted as text, never as HTML, which prevents script injection. Maths is rendered by KaTeX.
 - CSV exports neutralise spreadsheet formulas (`=`, `+`, `-`, `@` …).

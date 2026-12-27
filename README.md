@@ -4,7 +4,7 @@ A browser-based computer-based-test (CBT) platform for JEE Main 2027 Paper 1 pra
 
 - Plain HTML / CSS / JavaScript (ES modules). One entry page: `index.html`. No build step.
 - **Supabase** for login, the Postgres database (with Row Level Security), file storage and Edge Functions.
-- **Razorpay** for payments (₹100 for 5 papers, ₹500 for unlimited papers).
+- Payments: ₹100 for 5 papers, ₹500 for unlimited papers. **UPI** (QR code / UPI app to `namitshukla008@okhdfcbank`, approved by the admin) and optional **Razorpay** (cards, net banking).
 - Hosting on **Vercel** (or any static host).
 
 > The exam pattern used (25 questions per subject = 20 MCQ + 5 numerical, 75 questions, 300 marks, 180 minutes, +4 / −1 / 0) follows the established NTA JEE Main Paper 1 structure. It is **not** claimed to be the official 2027 pattern. Every number is a setting on each examination, so it can be changed if NTA publishes something different.
@@ -74,7 +74,7 @@ Your own demo data is backed up before the tests run and restored afterwards.
 
 ### 3.1 Create the project
 1. Create a project at https://supabase.com.
-2. In **SQL Editor**, run the whole of `supabase/migrations/20261227000001_schema.sql`.
+2. In **SQL Editor**, run `supabase/migrations/20261227000001_schema.sql`, then `supabase/migrations/20261227000002_upi_payments.sql` (in that order).
    With the Supabase CLI you can instead run `supabase link` and then `supabase db push`.
 3. **Authentication → URL configuration**: set the Site URL to your live address (for example `https://your-app.vercel.app`). Add `https://your-app.vercel.app/#/reset-password` to the redirect URLs.
 4. **Authentication → Providers → Email**: keep "Confirm email" on for real use.
@@ -115,7 +115,17 @@ supabase secrets set ALLOWED_ORIGINS=https://your-app.vercel.app
 - `admin-users` creates, edits, disables and resets students. It uses the service-role key, which only exists inside Supabase.
 - `payments` creates Razorpay orders, verifies payments and receives the webhook.
 
-### 3.5 Razorpay
+### 3.5 UPI payments (works without Razorpay)
+The UPI ID and payee name are set in `js/config.js` (`UPI_ID`, `UPI_PAYEE_NAME`).
+1. The student chooses a plan, scans the QR code (or taps "Open UPI app" on a phone) and pays the exact amount.
+2. The student enters the 12-digit UTR / UPI reference number. The payment shows as **Awaiting approval**, and no credits are added yet.
+3. You check that payment in your bank or UPI app, then open **Admin → Payments & Plans** and click **Approve** (credits are added) or **Reject** (with a reason the student sees).
+4. Each UTR can be used only once, a student can have at most 3 payments waiting, and every approval or rejection goes into the audit log.
+
+Only approve after you have seen the money arrive. A UTR typed by a student is not proof of payment.
+
+### 3.6 Razorpay (optional: cards, net banking, automatic confirmation)
+Set `RAZORPAY_ENABLED: true` in `js/config.js` after the steps below.
 1. Create a Razorpay account. Start in **Test mode**.
 2. Store the keys as Supabase secrets, never in the website:
    ```powershell
@@ -126,12 +136,12 @@ supabase secrets set ALLOWED_ORIGINS=https://your-app.vercel.app
 4. Prices come from the `plans` table (amounts in paise), so the browser cannot change what is charged. The admin can edit prices under **Payments & Plans**.
 5. Switch to live keys only after KYC is approved and you have tested a full payment.
 
-### 3.6 Load the 100 paper sets
+### 3.7 Load the 100 paper sets
 Sign in as admin → **JEE 2027 Answer** → **Import paper sets to Supabase**. Enter a secret **paper key** of at least 12 characters and pick the range (1–100).
 
 The question generator is public code, so **the secret key is what makes your answer keys private**. Without it, nobody can recreate your papers. The key is never stored, so keep it somewhere safe (a password manager). You only need it again to import more sets in exactly the same form.
 
-### 3.7 Expired attempts (optional)
+### 3.8 Expired attempts (optional)
 An attempt whose time has ended is auto-submitted the next time anyone opens it, and the admin's **Finalize expired** button does it for all of them. To do it automatically every minute, enable the `pg_cron` extension and remove the comment marks from the last lines of the migration.
 
 ---
