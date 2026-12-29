@@ -4,8 +4,9 @@ New chat: open Claude Code in `N:\JEE Exam 2027` and paste the prompt from `docs
 Read in this order: `CLAUDE.md` → this file → `docs/ROADMAP.md` → `docs/SECURITY.md`.
 
 ## Status (2026-12-29)
-Phase 0 (build) is done and trial-run in demo mode in the browser. The tests at `/tests/` pass 71/71 in a real browser (2026-12-29, after installing Science app Phase 1). Phase 1 was committed and pushed to `main` on 2026-12-29 (commit "Add Phase 1: language screen and board study registration"),
-and GitHub `main` matches the laptop. The next step is **Phase 1, go live** in `docs/ROADMAP.md`.
+The JEE portal, Science app Phase 1 (registration) and Phase 2 (CBSE chapters and notes) are built and tested in demo mode in a real browser. Tests at `/tests/` pass 85/85.
+Phase 1 is on GitHub `main` (`cc4192e`). **Phase 2 is only in the branch `claude/silly-austin-9bad54`: not merged and not pushed. Ask Amit first.**
+Next: a teacher checks the notes, and **Phase 1, go live** in `docs/ROADMAP.md`.
 
 ## Environment
 - Folder `N:\JEE Exam 2027` → GitHub `https://github.com/namit0101/JEE-Test-2027` (public), branch `main`.
@@ -21,6 +22,7 @@ and GitHub `main` matches the laptop. The next step is **Phase 1, go live** in `
 - The QR library (qrcode-generator 1.4.4) loads from jsdelivr with an SRI hash. `vercel.json`'s CSP allows it.
 
 ## Recent changes (newest first)
+- 2026-12-29: **Science app Phase 2, Board Study for CBSE** (Classes 10, 11, 12; English). 10 courses, 134 chapters, each with CBSE topics, key points and formulas. Pages: `#/board`, `#/board/:subject`, `#/board/:subject/:no` (`js/views/student/board.js`), rules in `js/lib/board-study.js`, text in `js/content/cbse/`. No database change: the content is public study text in plain files. Chapter lists and marks were read from the official CBSE 2026-27 PDFs on 2026-12-29. Tests 85/85 (71 old + 14 new); all 395 formulas checked in KaTeX.
 - 2026-12-28: **Science app Phase 1** (installed from Phase1-files.zip and pushed to `main` on 2026-12-29). First-open language screen (English / Hindi, `js/lib/i18n.js`), registration with state, board, class, subject group, medium and academic year (`js/views/study-form.js`), a student home that offers Board Study and Competitive Exams (`js/views/student/hub.js`, route `#/home`; the JEE dashboard stays at `#/student`), and a Study details page (`#/student/study`). Rules in `js/lib/study-profile.js`, mirrored in `demo.js` and in migration `20261228000003_study_profile.sql` (add-only). Demo DB key is now `jee2027-demo-db-v4`; demo student1 has sample CBSE Class 12 PCM details. Tests 71/71 (49 old + 22 new), run in Node with jsdom on Dec 28 and in a real browser on Dec 29. Migration 000003 has not been run on Supabase; run it before the live site uses the new registration page. Board Study content is not built yet (Phase 2). The master plan is in the project files (Science-App-Master-Plan.docx / .pdf).
 - 2026-12-27: Public **About** page (the landing page for visitors, "by a student, for students", Namit Shukla), a **Contact us** page (9325735442, namitshukla008@gmail.com, a mailto form) and a **help guide chatbot** that finds a student's test. Owner details live in `js/lib/site-info.js`. Also fixed the ☰ menu button showing on wide screens. Tests 49/49.
 - 2026-12-27: Added `CLAUDE.md`, `docs/ROADMAP.md`, `docs/NEXT-CHAT-PROMPT.md` and the `.claude/skills/update-memory` skill.
@@ -31,6 +33,9 @@ and GitHub `main` matches the laptop. The next step is **Phase 1, go live** in `
 - 2026-12-27: First commit 60f9d54: the whole portal, 100 paper sets, the JEE 2027 Answer tab, registration, plans, resume.
 
 ## Not done / not verified
+- **The Board Study notes are AI-written drafts. No teacher has checked them**, and every chapter page says so.
+- Class 10 Science chapters 9 to 12 use NCERT chapter names from memory, because CBSE lists only their topics (marked on the page). CBSE's document is unclear on whether Heredity is in the Class 10 year-end exam (also marked).
+- Board Study has no Hindi notes, no 2027-28 syllabus, no other boards, no practice questions, and no notes for CBSE's "formative only" topics.
 - The Contact form opens the visitor's email app (mailto). Whether it opens correctly on every phone has not been tried. The chatbot was tested in demo mode only.
 - Owner details: only the name, phone and email are filled in. `city`, `school` and `photo` in `js/lib/site-info.js` are empty (hidden) until Amit gives them.
 - **The UPI QR has not been scanned with a real phone.** Scan it in GPay or PhonePe, check the name and amount, then cancel.

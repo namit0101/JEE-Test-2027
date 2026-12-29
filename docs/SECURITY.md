@@ -26,6 +26,9 @@ The database enforces all of this with **Row Level Security**. Hiding a button i
 - **One submission only:** `submit_attempt` locks the row (`FOR UPDATE`) and does nothing if the attempt is already submitted. One attempt per student per exam is enforced by a unique key.
 - **Grading:** done only on the server.
 
+## Board Study content
+The chapter notes in `js/content/` are free study text in public files, so anyone can read them without signing in. Never put answer keys, paid content or private solutions there.
+
 ## Paper sets
 The generator code is public, so each set is salted with a secret **paper key** that the admin types in when importing. The key is never saved anywhere. Without it, the public code cannot reproduce your answer keys. The demo uses a fixed public key, so **demo papers are not secret**.
 

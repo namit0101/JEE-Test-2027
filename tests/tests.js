@@ -9,6 +9,7 @@ import { OWNER, mailLink, telLink } from '../js/lib/site-info.js';
 import { TEXT, LANGS, t, setLang, storedLang, getLang, nameOf } from '../js/lib/i18n.js';
 import { validateStudyProfile, boardsForState, combosForClass, isStudyProfileComplete, hasStudyInput, STUDY_ERRORS } from '../js/lib/study-profile.js';
 import { SEED_LOOKUPS } from '../js/api/demo-seed.js';
+import { COURSE_KEYS, loadCourse, chaptersOf, findChapter, boardStudyState, subjectsOf, hasContent } from '../js/lib/board-study.js';
 
 const out = document.getElementById('out');
 const results = { pass: 0, fail: 0, failures: [] };
@@ -714,14 +715,14 @@ suite('Phase 1: screens, end to end (demo mode)', async (test) => {
     root.remove(); await restore();
   });
 
-  test('student home: CBSE student sees the two sections and the next-phase note; a student without details is asked for them', async () => {
+  test('student home: CBSE student sees the two sections and a link to Board Study; a student without details is asked for them', async () => {
     const { default: hub } = await import('../js/views/student/hub.js');
     setLang('en');
     await api.auth.signIn('student1@demo.local', 'Student@2027');
     let root = box();
     await hub(root, { profile: await api.auth.currentProfile(), navigate: () => {} });
     eq([...root.querySelectorAll('[data-section]')].map((s) => s.dataset.section), ['board', 'competitive']);
-    assert(root.querySelector('[data-test="board-note"]').textContent.includes('next phase'), 'CBSE = pilot note');
+    eq(root.querySelector('[data-test="open-board"]').getAttribute('href'), '#/board', 'CBSE student can open Board Study');
     eq(root.querySelector('[data-test="open-jee"]').getAttribute('href'), '#/student', 'JEE Main dashboard link unchanged');
     assert(root.textContent.includes('Class 12') && root.textContent.includes('PCM'), 'summary shows class and subjects');
     root.remove();
@@ -760,8 +761,122 @@ suite('Phase 1: screens, end to end (demo mode)', async (test) => {
     await hub(home, { profile: p, navigate: () => {} });
     assert(home.querySelector('h2').textContent === 'बोर्ड की पढ़ाई', 'home in Hindi');
     assert(home.querySelector('[data-test="board-note"]').textContent.includes('CBSE के बाद'), 'non-pilot board note');
+    assert(!home.querySelector('[data-test="open-board"]'), 'no Board Study link for a board without content');
     home.remove(); await restore();
   });
 });
 
+// The official CBSE 2026-27 numbers, typed separately from the content files so a slip in one is caught.
+const CBSE_2026 = { 'science-10': [13, 80], 'mathematics-10': [15, 80], 'physics-11': [14, 70], 'chemistry-11': [9, 70], 'mathematics-11': [14, 80],
+  'biology-11': [19, 70], 'physics-12': [14, 70], 'chemistry-12': [10, 70], 'mathematics-12': [13, 80], 'biology-12': [13, 70] };
+const courseOf = (key) => { const [s, c] = key.split('-'); return loadCourse('CBSE', s, Number(c)); };
+
+suite('Phase 2: CBSE study content', (test) => {
+  test('all 10 courses load with the official number of chapters, and their marks add up to the paper total', async () => {
+    eq([...COURSE_KEYS].sort(), Object.keys(CBSE_2026).sort());
+    for (const key of COURSE_KEYS) {
+      const c = await courseOf(key);
+      eq(`${c.subject}-${c.class_level}`, key);
+      eq([chaptersOf(c).length, c.total], CBSE_2026[key], key);
+      eq(c.marks.reduce((a, [, m]) => a + m, 0), c.total, `${key} marks`);
+    }
+  });
+  test('every chapter has a number, a name, topics and at least 4 key points; names are not repeated', async () => {
+    for (const key of COURSE_KEYS) {
+      const list = chaptersOf(await courseOf(key));
+      eq(list.map((c) => c.no), list.map((_, i) => i + 1), key);
+      eq(new Set(list.map((c) => c.name)).size, list.length, `${key} names`);
+      for (const c of list) assert(c.name && c.topics.length && c.notes.length >= 4, `${key} ${c.no}`);
+    }
+  });
+  test('every formula has a label, a value and closed $ signs; notes hold no HTML', async () => {
+    for (const key of COURSE_KEYS) for (const c of chaptersOf(await courseOf(key))) {
+      for (const f of c.formulas) {
+        assert(f.label && f.tex, `${key} ${c.no}: ${f.label}`);
+        for (const s of [f.label, f.tex]) eq((s.match(/\$/g) || []).length % 2, 0, `${key} ${c.no}: ${s}`);
+      }
+      assert(!/<\/?[a-z]+[ >]/i.test([...c.notes, ...c.topics].join(' ')), `${key} ${c.no} HTML`);
+    }
+  });
+  test('every course links to the official CBSE document and its session', async () => {
+    for (const key of COURSE_KEYS) {
+      const { source } = await courseOf(key);
+      assert(source.url.startsWith('https://cbseacademic.nic.in/') && source.url.endsWith('.pdf'), key); eq(source.session, '2026-27');
+    }
+  });
+  test('the four Class 10 Science names not listed by CBSE, and unclear points, are marked', async () => {
+    const list = chaptersOf(await courseOf('science-10'));
+    for (const n of [9, 10, 11, 12]) eq(list[n - 1].name_source, 'ncert', list[n - 1].name);
+    assert(list.find((c) => c.name === 'Heredity').check, 'Heredity exam note');
+  });
+  test('content exists only for CBSE and known subjects', async () => {
+    assert(hasContent('CBSE') && !hasContent('UP_SB') && !hasContent('constructor') && !hasContent(null));
+    eq(await loadCourse('UP_SB', 'physics', 12), null); eq(await loadCourse('CBSE', 'physics', 10), null); eq(await loadCourse('CBSE', 'history', 12), null);
+  });
+  test('subjects follow the student group; state tells what is missing', () => {
+    eq(subjectsOf({ subject_combo: 'PCB' }, L), ['physics', 'chemistry', 'biology']); eq(subjectsOf({ subject_combo: 'SCI10' }, L), ['science', 'mathematics']); eq(subjectsOf(null, L), []);
+    eq(boardStudyState(GOOD), 'ok'); eq(boardStudyState({ ...GOOD, board_code: 'CISCE' }), 'board'); eq(boardStudyState({}), 'profile'); eq(boardStudyState(null), 'profile');
+  });
+  test('findChapter gives neighbours and refuses wrong numbers', async () => {
+    const c = await courseOf('physics-12');
+    const first = findChapter(c, '1'), last = findChapter(c, 14);
+    eq([first.prev, first.next.no, last.prev.no, last.next], [null, 2, 13, null]);
+    for (const bad of ['0', '15', '-1', '1.5', 'abc', '', undefined]) eq(findChapter(c, bad), null, String(bad));
+  });
+});
+
+suite('Phase 2: Board Study screens', async (test) => {
+  const board = await import('../js/views/student/board.js');
+  const { IS_DEMO } = await import('../js/api/index.js');
+  if (!IS_DEMO) return;
+  const prevLang = localStorage.getItem(LANG_KEY);
+  const show = async (view, profile, params = {}, lang = 'en') => {
+    setLang(lang);
+    const root = document.createElement('div');
+    await view(root, { profile, params, navigate: () => {} });
+    if (prevLang) setLang(prevLang); else { setLang('en'); localStorage.removeItem(LANG_KEY); }
+    return root;
+  };
+  test('subjects page shows only the subjects of the class and group', async () => {
+    const subs = (r) => [...r.querySelectorAll('[data-subject]')].map((x) => x.dataset.subject);
+    eq(subs(await show(board.default, { ...GOOD, subject_combo: 'PCM' })), ['physics', 'chemistry', 'mathematics']);
+    eq(subs(await show(board.default, { ...GOOD, class_level: 11, subject_combo: 'PCMB' })), ['physics', 'chemistry', 'mathematics', 'biology']);
+    eq(subs(await show(board.default, { ...GOOD, class_level: 10, subject_combo: 'SCI10' })), ['science', 'mathematics']);
+  });
+  test('chapter list links to every chapter and names the CBSE source', async () => {
+    const root = await show(board.chapters, { ...GOOD, subject_combo: 'PCM' }, { subject: 'physics' });
+    eq(root.querySelectorAll('[data-chapter]').length, 14);
+    eq(root.querySelector('[data-chapter="14"]').getAttribute('href'), '#/board/physics/14');
+    assert(root.querySelector('[data-test="source"] a').href.includes('Physics_SecP2_2026-27.pdf'));
+  });
+  test('chapter page shows topics, notes, formulas, the draft warning and next / previous', async () => {
+    const root = await show(board.chapter, { ...GOOD, subject_combo: 'PCM' }, { subject: 'physics', no: '3' });
+    eq(root.querySelector('h1').textContent, '3. Current Electricity');
+    assert(root.querySelectorAll('.bs-notes li').length >= 4 && root.querySelectorAll('.bs-formula').length >= 3);
+    assert(root.querySelector('[data-test="draft-note"]').textContent.includes('teacher has not checked'));
+    eq([...root.querySelectorAll('.bs-steps a')].map((a) => a.getAttribute('href')), ['#/board/physics/2', '#/board/physics/4']);
+  });
+  test('a subject outside the group, or a wrong chapter, shows "not found"', async () => {
+    const pcm = { ...GOOD, subject_combo: 'PCM' };
+    assert((await show(board.chapters, pcm, { subject: 'biology' })).querySelector('[data-test="not-found"]'));
+    assert((await show(board.chapter, pcm, { subject: 'biology', no: '1' })).querySelector('[data-test="not-found"]'));
+    assert((await show(board.chapter, pcm, { subject: 'physics', no: '99' })).querySelector('[data-test="not-found"]'));
+  });
+  test('no study details, or another board: a clear message and no chapters', async () => {
+    assert((await show(board.default, { full_name: 'x' })).querySelector('[data-test="blocked-profile"]'));
+    for (const v of [board.default, board.chapters, board.chapter]) {
+      const root = await show(v, { ...GOOD, board_code: 'CISCE' }, { subject: 'physics', no: '1' });
+      assert(root.querySelector('[data-test="blocked-board"]') && !root.querySelector('[data-chapter], .bs-notes'));
+    }
+  });
+  test('Hindi students are told notes are in English; 2027-28 students are told the syllabus is 2026-27', async () => {
+    const plain = await show(board.default, GOOD);
+    assert(!plain.querySelector('[data-test="english-note"]') && !plain.querySelector('[data-test="year-note"]'));
+    const root = await show(board.default, { ...GOOD, academic_year: '2027-28' }, {}, 'hi');
+    eq(root.querySelector('h1').textContent, 'बोर्ड की पढ़ाई');
+    assert(root.querySelector('[data-test="english-note"]') && root.querySelector('[data-test="year-note"]').textContent.includes('2026-27'));
+  });
+});
+
 run();
+

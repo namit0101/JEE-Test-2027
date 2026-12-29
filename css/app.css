@@ -393,3 +393,20 @@ legend { font-weight: 700; color: var(--ink); padding: 0 6px; }
 .note-dark, .sample-note { background: #333; color: #fff; padding: 8px 12px; border-radius: var(--radius); font-size: .88rem; }
 .sample-note { background: #4a4a4a; }
 .hub-card .kv { margin-bottom: 10px; }
+
+/* ---------- Phase 2: Board Study (subjects, chapters, notes) ---------- */
+.crumb { margin: 0 0 8px; font-size: .9rem; }
+.bs-unit + .bs-unit { margin-top: 16px; }
+.bs-unit h3 { margin: 0 0 6px; font-size: 1rem; color: var(--grey); }
+.bs-list { list-style: none; margin: 0; padding: 0; }
+.bs-list a { display: flex; gap: 10px; align-items: baseline; padding: 10px 6px; border-bottom: 1px solid var(--border); }
+.bs-list a:hover { background: var(--blue-soft); }
+.bs-no { min-width: 26px; font-weight: 700; color: var(--accent-dark); }
+.bs-marks { grid-template-columns: minmax(0, 1fr) 60px; }
+.bs-notes li { margin-bottom: 8px; line-height: 1.55; }
+.bs-formula { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.bs-formula:last-child { border-bottom: 0; }
+.bs-label { color: var(--grey); font-size: .9rem; }
+.bs-tex { overflow-x: auto; overflow-y: hidden; padding: 4px 0; color: var(--ink); }
+.bs-steps { display: flex; justify-content: space-between; gap: 12px; margin: 16px 0 84px; } /* room for the help button */
+@media (max-width: 640px) { .bs-formula { grid-template-columns: minmax(0, 1fr); } }

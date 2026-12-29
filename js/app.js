@@ -35,6 +35,9 @@ const routes = [
 
   ['/home', () => import('./views/student/hub.js').then((m) => m.default), { role: 'student' }],
   ['/student/study', () => import('./views/student/hub.js').then((m) => m.studyDetails), { role: 'student' }],
+  ['/board', () => import('./views/student/board.js').then((m) => m.default), { role: 'student' }],
+  ['/board/:subject', () => import('./views/student/board.js').then((m) => m.chapters), { role: 'student' }],
+  ['/board/:subject/:no', () => import('./views/student/board.js').then((m) => m.chapter), { role: 'student' }],
   ['/student', () => import('./views/student/home.js').then((m) => m.default), { role: 'student' }],
   ['/student/papers', () => import('./views/student/home.js').then((m) => m.papers), { role: 'student' }],
   ['/student/plans', () => import('./views/student/plans.js').then((m) => m.default), { role: 'student' }],

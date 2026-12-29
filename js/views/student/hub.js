@@ -4,6 +4,7 @@ import { api } from '../../api/index.js';
 import { h, mount, field, toast, errorText } from '../../lib/dom.js';
 import { t, nameOf, getLang, setLang, LANGS } from '../../lib/i18n.js';
 import { isStudyProfileComplete, validateStudyProfile } from '../../lib/study-profile.js';
+import { hasContent } from '../../lib/board-study.js';
 import { studyFields } from '../study-form.js';
 
 const find = (list, code) => (list || []).find((x) => x.code === code);
@@ -31,8 +32,10 @@ export default async function hub(root, { profile, navigate }) {
     ? [
         h('dl', { class: 'kv' }, studySummary(p, lookups).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v || '—')])),
         h('p', { class: 'note-dark', 'data-test': 'board-note' },
-          board?.content_status === 'pilot' ? t('hub.pilot_note', { board: nameOf(board) }) : t('hub.later_note', { board: nameOf(board) })),
-        h('a', { class: 'btn btn-sm', href: '#/student/study' }, t('hub.edit')),
+          hasContent(p.board_code) ? t('hub.ready_note') : t('hub.later_note', { board: nameOf(board) })),
+        h('div', { class: 'form-actions' },
+          h('a', { class: 'btn', href: '#/student/study' }, t('hub.edit')),
+          hasContent(p.board_code) ? h('a', { class: 'btn btn-accent', href: '#/board', 'data-test': 'open-board' }, t('hub.open_board')) : null),
       ]
     : [
         h('p', {}, t('hub.need_profile')),
@@ -47,7 +50,6 @@ export default async function hub(root, { profile, navigate }) {
       h('section', { class: 'card hub-card', 'data-section': 'board' },
         h('h2', {}, t('hub.board_title')),
         h('p', { class: 'muted' }, t('hub.board_desc')),
-        h('p', { class: 'sample-note' }, t('hub.sample')),
         boardBody),
       h('section', { class: 'card hub-card', 'data-section': 'competitive' },
         h('h2', {}, t('hub.comp_title')),
