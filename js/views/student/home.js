@@ -1,8 +1,8 @@
-// Student dashboard for JEE Main or NEET, the paid question papers of each, and history.
+// Student dashboard of each exam (JEE Main, NEET, NDA, CUET), its paid question papers, and history.
 import { api } from '../../api/index.js';
-import { h, mount, badge, fmtDate, emptyState, toast, errorText, confirmDialog } from '../../lib/dom.js';
-import { SUBJECT_LABEL } from '../../lib/scoring.js';
-import { SERIES, seriesOf, seriesOfExam } from '../../lib/series.js';
+import { h, mount, select, badge, fmtDate, emptyState, toast, errorText, confirmDialog } from '../../lib/dom.js';
+import { SUBJECT_LABEL, SUBJECT_SHORT } from '../../lib/scoring.js';
+import { SERIES, SECTIONS, seriesOf, seriesOfExam, sectionOf, sectionSubjects, subjectsOfCode, compensatoryMinutes, CUET_PLAN } from '../../lib/series.js';
 import { donut, legend, lineChart, columns, ring, COLORS, SUBJECT_COLOR } from '../../lib/charts.js';
 
 export function examState(e) {
@@ -48,7 +48,7 @@ function creditBox(account, navigate) {
   const ent = account.entitlement;
   return h('div', { class: 'credit-box' },
     h('div', { class: 'grow' }, h('div', { class: 'big' }, ent.unlimited ? 'Unlimited plan' : `${ent.credits} paper credit${ent.credits === 1 ? '' : 's'}`),
-      h('small', { style: { color: '#c9d6e8' } }, ent.unlimited ? 'Start any paper set, JEE Main or NEET.' : 'Each paid question paper uses one credit the first time you start it.')),
+      h('small', { style: { color: '#c9d6e8' } }, ent.unlimited ? 'Start any paper set of any exam.' : 'Each paid question paper uses one credit the first time you start it.')),
     ent.unlimited ? null : h('button', { class: 'btn btn-accent', onclick: () => navigate('/student/plans') }, 'Buy papers'));
 }
 
@@ -62,45 +62,49 @@ export async function performance(exams, subjects, latest = 10) {
   const best = results.reduce((b, r) => (Number(r.percentage) > Number(b?.percentage ?? -Infinity) ? r : b), null);
   const subjAvg = subjects.map((s) => {
     const vals = results.map((r) => r.subject_scores?.[s]).filter(Boolean).map((x) => (x.max ? (x.score / x.max) * 100 : 0));
-    return { label: SUBJECT_LABEL[s], value: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0, color: SUBJECT_COLOR[s] };
+    return { label: SUBJECT_SHORT[s], value: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0, color: SUBJECT_COLOR[s] };
   });
   const totals = results.reduce((t, r) => ({ c: t.c + r.correct, i: t.i + r.incorrect, u: t.u + r.unanswered }), { c: 0, i: 0, u: 0 });
   return { results, avg, best, subjAvg, totals };
 }
 
-/** Points for the trend chart. `named` adds JEE or NEET to the set number, for a chart that mixes both. */
+/** Points for the trend chart. `named` adds the exam to the set number, for a chart that mixes exams. */
 export const trendPoints = (results, named = false) => results.map((r, i) => {
-  const m = /(JEE|NEET)27-(\d+)/.exec(r.exam.name);
-  return { label: m ? `${named ? `${m[1]} ` : '#'}${Number(m[2])}` : `T${i + 1}`, value: Number(r.percentage) };
+  const m = /(JEE|NEET|NDA|CUET)27-([MG]?)(\d+)/.exec(r.exam.name);
+  return { label: m ? `${named ? `${m[1]} ` : '#'}${m[2]}${Number(m[3])}` : `T${i + 1}`, value: Number(r.percentage) };
 });
 
 export const statCard = (icon, label, value, sub) => h('div', { class: 'stat stat-icon' }, h('span', { class: 'ico', 'aria-hidden': 'true' }, icon),
   h('div', {}, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), sub ? h('div', { class: 'sub' }, sub) : null));
 
-export const neet = (root, ctx) => home(root, ctx, SERIES.neet);
+export const neet = (root, ctx) => home(root, ctx, SECTIONS.neet);
+export const nda = (root, ctx) => home(root, ctx, SECTIONS.nda);
+export const cuet = (root, ctx) => home(root, ctx, SECTIONS.cuet);
 
-export default async function home(root, { profile, navigate }, series = SERIES.jee) {
+export default async function home(root, { profile, navigate }, section = SECTIONS.jee) {
   const [all, account] = await Promise.all([api.student.myExams(), api.student.account()]);
-  const exams = all.filter((e) => seriesOfExam(e) === series);
+  const exams = all.filter((e) => section.series.includes(seriesOfExam(e)));
   const inProgress = exams.filter((e) => examState(e) === 'in_progress');
   const free = exams.filter((e) => !e.is_paid);
   const available = free.filter((e) => examState(e) === 'available');
   const upcoming = free.filter((e) => examState(e) === 'upcoming');
   const completed = exams.filter((e) => examState(e) === 'completed');
 
-  const { results, avg, best, subjAvg, totals } = await performance(completed, series.subjects);
+  const { results, avg, best, subjAvg, totals } = await performance(completed, sectionSubjects(section));
+  const minutes = [...new Set(section.series.map((s) => (profile.compensatory_time ? compensatoryMinutes(s) : s.minutes)))].join(' / ');
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   const hero = h('section', { class: 'hero-panel' },
     h('div', { class: 'hero-text' },
-      h('span', { class: 'pill' }, series === SERIES.neet ? 'NEET (UG) 2027 · 180 QUESTIONS' : 'JEE MAIN 2027 · PAPER 1'),
+      h('span', { class: 'pill' }, section.pill),
       h('h1', {}, `${greet}, ${(profile.full_name || 'Student').split(' ')[0]}!`),
-      h('p', {}, `Student ID ${profile.student_code || '—'} · ${profile.compensatory_time ? '240-minute (compensatory) timing' : '180-minute timing'} · `,
+      h('p', {}, `Student ID ${profile.student_code || '—'} · ${`${minutes}-minute ${profile.compensatory_time ? '(compensatory) ' : ''}timing`} · `,
         account.entitlement.unlimited ? 'Unlimited plan' : `${account.entitlement.credits} paper credit(s)`),
       h('div', { class: 'toolbar' },
         inProgress[0] ? h('button', { class: 'btn btn-accent btn-lg', onclick: () => navigate(`/attempt/${inProgress[0].attempt.id}`) }, `▶ Resume ${inProgress[0].paper_code || 'paper'}`)
-          : h('a', { class: 'btn btn-accent btn-lg', href: `#${series.papers}` }, '▶ Start a question paper'),
+          : section.series.map((s) => h('a', { class: 'btn btn-accent btn-lg', href: `#${s.papers}` }, section.series.length > 1 ? `▶ ${s.label} papers` : '▶ Start a question paper')),
+        section.syllabus ? h('a', { class: 'btn btn-glass btn-lg', href: `#${section.syllabus}`, 'data-test': 'syllabus' }, '📖 Syllabus') : null,
         account.entitlement.unlimited ? null : h('a', { class: 'btn btn-glass btn-lg', href: '#/student/plans' }, 'Buy papers'))),
     h('div', { class: 'hero-rings' },
       h('div', {}, ring(avg, { label: 'Average', color: COLORS.orange }), h('small', {}, 'Average score')),
@@ -111,7 +115,7 @@ export default async function home(root, { profile, navigate }, series = SERIES.
     hero,
     h('div', { class: 'stats' },
       stat('📝', 'Papers completed', completed.length, `${inProgress.length} in progress`),
-      stat('🏆', 'Best score', best ? `${best.score}/${best.max_score}` : '—', best ? best.exam.name.replace(`${series.title} — `, '') : 'no results yet'),
+      stat('🏆', 'Best score', best ? `${best.score}/${best.max_score}` : '—', best ? best.exam.name.replace(`${section.title} — `, '') : 'no results yet'),
       stat('🎯', 'Accuracy', totals.c + totals.i ? `${Math.round((totals.c / (totals.c + totals.i)) * 100)}%` : '—', 'correct ÷ attempted'),
       stat('🎟️', 'Paper credits', account.entitlement.unlimited ? '∞' : account.entitlement.credits, account.entitlement.unlimited ? 'Unlimited plan' : 'buy more any time')),
     h('div', { class: 'grid grid-2' },
@@ -119,7 +123,7 @@ export default async function home(root, { profile, navigate }, series = SERIES.
         results.length ? lineChart(trendPoints(results))
           : emptyState('Complete a paper to see your trend.')),
       h('div', { class: 'card' }, h('h2', {}, 'Subject strength'), h('p', { class: 'muted' }, 'Average % per subject'),
-        results.length ? columns(subjAvg, { max: 100 }) : emptyState('No results yet.'))),
+        results.length ? columns(subjAvg.filter((x, i) => section.series.length === 1 && section.id !== 'cuet' || results.some((r) => r.subject_scores?.[sectionSubjects(section)[i]])), { max: 100 }) : emptyState('No results yet.'))),
     results.length ? h('div', { class: 'card' }, h('h2', {}, 'Answer breakdown'),
       h('div', { class: 'donut-row' },
         donut([{ label: 'Correct', value: totals.c, color: COLORS.green }, { label: 'Incorrect', value: totals.i, color: COLORS.red }, { label: 'Unanswered', value: totals.u, color: COLORS.grey }],
@@ -135,16 +139,19 @@ export default async function home(root, { profile, navigate }, series = SERIES.
 
 export async function papers(root, { navigate, params = {} }) {
   const [exams, account] = await Promise.all([api.student.myExams(), api.student.account()]);
-  const series = params.series === 'neet' ? SERIES.neet : SERIES.jee;
+  const series = Object.hasOwn(SERIES, params.series || '') ? SERIES[params.series] : SERIES.jee;
+  const isCuet = series === SERIES.cuet;
+  let subject = 'all';
   const sets = exams.filter((e) => e.is_paid && seriesOfExam(e) === series);
   let filter = 'all';
   const grid = h('div');
   function draw() {
-    const shown = sets.filter((e) => filter === 'all' || (filter === 'new' ? !e.attempt : filter === 'progress' ? examState(e) === 'in_progress' : examState(e) === 'completed'));
+    const shown = sets.filter((e) => subject === 'all' || subjectsOfCode(series, e.paper_code)[0] === subject).filter((e) => filter === 'all' || (filter === 'new' ? !e.attempt : filter === 'progress' ? examState(e) === 'in_progress' : examState(e) === 'completed'));
     mount(grid, shown.length ? h('div', { class: 'paper-grid' }, shown.map((e) => {
       const st = examState(e);
       return h('div', { class: 'paper-tile' },
         h('b', {}, e.paper_code || e.name),
+        isCuet && e.paper_code ? h('span', { class: `small subject-${subjectsOfCode(series, e.paper_code)[0]}` }, SUBJECT_LABEL[subjectsOfCode(series, e.paper_code)[0]]) : null,
         h('small', { class: 'muted' }, `${seriesOf(e.paper_code) ? `${series.questions} Q · ${series.marks} marks` : `${e.question_count} Q`} · ${e.duration_minutes} min`),
         st === 'completed' ? badge('Completed', 'dark') : st === 'in_progress' ? badge('In progress', 'warn') : e.unlocked ? badge('Unlocked', 'ok') : badge('Locked', 'neutral'),
         st === 'in_progress' ? h('button', { class: 'btn btn-sm btn-accent', onclick: () => navigate(`/attempt/${e.attempt.id}`) }, 'Resume')
@@ -154,10 +161,12 @@ export async function papers(root, { navigate, params = {} }) {
   }
   mount(root,
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Question Papers'), h('p', {}, `${sets.length} full-length ${series.title} practice sets. Each has ${series.about}.`),
-      series === SERIES.neet ? h('p', { class: 'muted small' }, 'This follows the last pattern published by NTA. The 2027 pattern is not published yet.') : null)),
+      sectionOf(series).note ? h('p', { class: 'muted small' }, sectionOf(series).note) : null,
+      sectionOf(series).syllabus ? h('p', {}, h('a', { href: `#${sectionOf(series).syllabus}` }, `📖 ${sectionOf(series).label} syllabus and pattern`)) : null)),
     h('div', { class: 'tabs' }, Object.values(SERIES).map((s) =>
       h('button', { class: s === series ? 'active' : '', 'data-series': s.id, onclick: () => navigate(s.papers) }, s.label))),
     creditBox(account, navigate),
+    isCuet ? h('div', { class: 'filters' }, select([['all', 'All subjects'], ...CUET_PLAN.map(([s, n]) => [s, `${SUBJECT_LABEL[s]} (${n})`])], subject, { 'aria-label': 'Subject', onchange: (e) => { subject = e.target.value; draw(); } })) : null,
     h('div', { class: 'tabs' }, [['all', 'All'], ['new', 'Not started'], ['progress', 'In progress'], ['done', 'Completed']].map(([k, l]) =>
       h('button', { class: filter === k ? 'active' : '', onclick: (ev) => { filter = k; ev.target.parentNode.querySelectorAll('button').forEach((b) => b.classList.remove('active')); ev.target.classList.add('active'); draw(); } }, l))),
     grid);

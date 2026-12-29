@@ -2,7 +2,7 @@
 import { api } from '../../api/index.js';
 import { h, mount, modal, field, toast, errorText, confirmDialog, badge, fmtDate, toLocalInput, fromLocalInput, emptyState, select } from '../../lib/dom.js';
 import { SUBJECTS, ALL_SUBJECTS, SUBJECT_LABEL, DEFAULT_PATTERN } from '../../lib/scoring.js';
-import { seriesOf } from '../../lib/series.js';
+import { seriesOf, subjectsOfCode } from '../../lib/series.js';
 import { defaultInstructions } from '../../api/demo.js';
 
 export function examStatus(e) {
@@ -23,7 +23,7 @@ export default async function exams(root, { navigate }) {
     const hiddenSets = rows.length - rows.filter((e) => !e.paper_code).length;
     mount(list,
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: showSets, onchange: (e) => { showSets = e.target.checked; draw(); } }),
-        `Show the ${hiddenSets} paid paper sets (JEE27-001 …, NEET27-001 …)`),
+        `Show the ${hiddenSets} paid paper sets (JEE, NEET, NDA and CUET)`),
       shown.length ? h('div', { class: 'table-wrap' }, h('table', {},
         h('thead', {}, h('tr', {}, ['Examination', 'Window', 'Duration', 'Questions', 'Attempts', 'Access', 'Status', 'Results', ''].map((t) => h('th', {}, t)))),
         h('tbody', {}, shown.map((e) => h('tr', {},
@@ -140,9 +140,9 @@ export async function examDetail(root, { params, navigate }) {
   function drawQuestions() {
     const series = seriesOf(exam.paper_code);
     const target = series?.questions ?? (exam.mcq_per_subject + exam.numerical_per_subject) * 3;
-    const counts = (series?.subjects ?? ALL_SUBJECTS.filter((s) => SUBJECTS.includes(s) || selected.some((x) => x.subject === s))).map((s) => {
+    const counts = (series ? subjectsOfCode(series, exam.paper_code) : ALL_SUBJECTS.filter((s) => SUBJECTS.includes(s) || selected.some((x) => x.subject === s))).map((s) => {
       const mine = selected.filter((x) => x.subject === s);
-      if (series?.id === 'neet' || !SUBJECTS.includes(s)) return `${SUBJECT_LABEL[s]}: ${mine.length} questions`;
+      if ((series && series.id !== 'jee') || !SUBJECTS.includes(s)) return `${SUBJECT_LABEL[s]}: ${mine.length} questions`;
       return `${SUBJECT_LABEL[s]}: ${mine.filter((x) => x.section === 'A').length}/${exam.mcq_per_subject} MCQ, ${mine.filter((x) => x.section === 'B').length}/${exam.numerical_per_subject} numerical`;
     });
     const picker = h('div');
@@ -181,8 +181,8 @@ export async function examDetail(root, { params, navigate }) {
         h('h3', {}, `Selected: ${selected.length} of ${target} (pattern)`),
         h('ul', {}, counts.map((c) => h('li', {}, c))),
         h('div', { class: 'toolbar' },
-          // Auto-fill picks a JEE paper, so it is not offered for a NEET set.
-          series?.id === 'neet' ? null : h('button', { class: 'btn btn-primary', disabled: locked, onclick: async () => {
+          // Auto-fill picks a JEE paper, so it is offered only for JEE sets and the admin's own exams.
+          series && series.id !== 'jee' ? null : h('button', { class: 'btn btn-primary', disabled: locked, onclick: async () => {
             if (!(await confirmDialog('Auto-fill paper', `Replace the selection with random visible questions: ${exam.mcq_per_subject} MCQ + ${exam.numerical_per_subject} numerical per subject?`))) return;
             try { const n = await api.admin.autofillExam(exam.id); selected = await api.admin.getExamQuestions(exam.id); toast(`${n} questions selected`, 'ok'); drawHead(); draw(); }
             catch (e) { toast(errorText(e), 'error'); }

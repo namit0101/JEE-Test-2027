@@ -2,10 +2,12 @@
 import { api } from '../../api/index.js';
 import { h, mount, badge, fmtDate, emptyState } from '../../lib/dom.js';
 import { ALL_SUBJECTS as SUBJECTS, SUBJECT_LABEL } from '../../lib/scoring.js';
+import { seriesOfExam } from '../../lib/series.js';
 import { answerCard } from '../admin/results.js';
 
 export default async function result(root, { params, navigate }) {
   const r = await api.student.myResult(params.id);
+  const series = seriesOfExam(r.exam);
   let filter = 'all';
   const list = h('div');
   function draw() {
@@ -19,7 +21,7 @@ export default async function result(root, { params, navigate }) {
     h('div', { class: 'stats' },
       stat('Score', `${r.score} / ${r.max_score}`), stat('Percentage', `${r.percentage}%`),
       stat('Rank', r.rank ? `${r.rank}` : '—', `of ${r.candidates} candidate(s)`),
-      stat('Correct', r.correct, '+4 each'), stat('Incorrect', r.incorrect, '−1 each'), stat('Unanswered', r.unanswered, '0 marks')),
+      stat('Correct', r.correct, `+${series.plus} each`), stat('Incorrect', r.incorrect, `−${-series.minus} each`), stat('Unanswered', r.unanswered, '0 marks')),
     h('div', { class: 'card' }, h('h2', {}, 'Subject-wise score'),
       h('div', { class: 'table-wrap' }, h('table', {},
         h('thead', {}, h('tr', {}, ['Subject', 'Score', 'Max', 'Correct', 'Incorrect', 'Unanswered'].map((t) => h('th', {}, t)))),

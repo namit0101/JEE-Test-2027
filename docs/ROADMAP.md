@@ -22,10 +22,10 @@ Status key: ✅ done · 🟡 in progress / partly verified · ⬜ not started
 | Razorpay (optional) | ✅ | Code written, but switched off (`RAZORPAY_ENABLED: false`) |
 | Admin: dashboard charts, questions, exams, students, results, answers, payments, audit log | ✅ | |
 | Security: row-level security on every table, server functions only, no service key in the frontend, CSV-injection-safe export | ✅ | See `docs/SECURITY.md` |
-| Tests at `/tests/` | ✅ | 111/111 passing in a real browser on 2026-12-29 (demo backend) |
+| Tests at `/tests/` | ✅ | 126/126 passing in a real browser on 2026-12-29 (demo backend) |
 | `start.bat` / `update.bat` / `backup.bat` | ✅ | |
 | Public About page (by a student, for students), Contact us, help guide chatbot | ✅ | Demo-tested. Owner details in `js/lib/site-info.js` |
-| Git and GitHub (`namit0101/JEE-Test-2027`, branch `main`) | ✅ | Phases 1 to 4 pushed 2026-12-29; see `git log` |
+| Git and GitHub (`namit0101/JEE-Test-2027`, branch `main`) | ✅ | Phases 1 to 4 pushed 2026-12-29; Phase 5 (NDA, CUET) waits for Amit's OK; see `git log` |
 
 ## Science app (Board Study + Competitive Exams), from the master plan of 2026-12-28
 
@@ -37,17 +37,18 @@ Amit chose CBSE first, English first (Hindi next). Phases follow the master plan
 | S2 | CBSE Classes 10, 11, 12 in English: subjects, chapter lists, marks, chapter pages with notes and formulas | 🟡 | Built 2026-12-29 from the official CBSE 2026-27 PDFs, 85/85 tests. Pushed to `main`. Notes are AI drafts and need a teacher's check |
 | S3 | Boards section (Class 10 and 12), NCERT video links, a 5-question test per chapter, Tests section with exam categories and test cards | 🟡 | Built 2026-12-29, 99/99 tests. Pushed to `main`. Questions are AI drafts and need a teacher's check. No Class 11 tests yet |
 | S4 | New home page, 100 NEET paper sets, full notes for all 134 chapters | 🟡 | Built 2026-12-29, 111/111 tests. Pushed to `main`. Needs migration 000004, and a teacher's check of the notes and NEET questions |
-| S5–S10 | Hindi notes, other boards, question types, photo answers + AI marking, review, 3D, analytics, admin content, JEE Advanced | ⬜ | See the master plan |
+| S5 | NDA section (100 sets of two papers), Other Competitive Exams with CUET (100 papers, 6 subjects), syllabus pages | 🟡 | Built 2026-12-29, 126/126 tests. Not pushed. Needs migration 000005 and a teacher's check |
+| S6–S11 | Hindi notes, other boards, question types, photo answers + AI marking, review, 3D, analytics, admin content, JEE Advanced | ⬜ | See the master plan |
 
-Open questions: who will check the notes (a teacher for each subject); parent consent wording for students under 18; what class a JEE repeater (Class 12 passed) should pick; NDA or not.
+Open questions: who will check the notes (a teacher for each subject); parent consent wording for students under 18; what class a JEE repeater (Class 12 passed) should pick; which CUET subjects to add next.
 
 ## Phase 1 — Go live (⬜ next; needs Amit's accounts)
 
 1. ⬜ **Check the UPI QR with a real phone.** Scan it in GPay or PhonePe, check the name and ₹100, then cancel.
-2. ⬜ **Create the Supabase project.** Run `supabase/migrations/20261227000001_schema.sql`, then `…000002_upi_payments.sql`, then `20261228000003_study_profile.sql`, then `20261229000004_neet.sql` (on its own), in that order.
+2. ⬜ **Create the Supabase project.** Run `supabase/migrations/20261227000001_schema.sql`, then `…000002_upi_payments.sql`, then `20261228000003_study_profile.sql`, then `20261229000004_neet.sql` (on its own), then `20261230000005_nda_cuet.sql` (on its own), in that order.
 3. ⬜ Deploy the Edge Functions `admin-users` and `payments`, and set their secrets (the service key stays only in Supabase).
 4. ⬜ Fill in `js/config.js` with `SUPABASE_URL` and the **anon** key only. Create the first admin (README §3.3).
-5. ⬜ Load the 100 JEE and 100 NEET paper sets into the real database (README §3.7). Set a secret paper key.
+5. ⬜ Load the JEE, NEET, NDA Maths, NDA GAT and CUET paper sets (100 each) into the real database (README §3.7). Set a secret paper key.
 6. ⬜ Run the full flow end to end on real Supabase: register, pay by UPI, admin approves, take a paper, resume, submit, see the result.
 7. ⬜ Deploy to Vercel (README §4). Check the CSP headers and the site on a phone.
 8. ⬜ Optional: a custom domain, such as a subdomain of dtcmfg.com.
@@ -56,7 +57,10 @@ Open questions: who will check the notes (a teacher for each subject); parent co
 
 - ⬜ **Check the pattern against the official NTA JEE Main 2027 information bulletin once it is published.** Today's settings are 75 questions (25 per subject, 20 MCQ + 5 numerical), 300 marks, 180 minutes, +4 / −1. They follow earlier years and are **not** claimed as the 2027 pattern. Every number can be changed per exam.
 - ⬜ **Check the NEET pattern when NTA publishes the NEET (UG) 2027 bulletin** (180 questions, 720 marks and 180 minutes today).
-- ⬜ Harder and more varied NEET questions, so fewer repeat between sets.
+- ⬜ **Compare the NDA syllabus page and pattern with the official UPSC notice** (upsc.gov.in). It could not be read automatically.
+- ⬜ Check the CUET pattern when NTA publishes the 2027 bulletin.
+- ⬜ More CUET subjects (Accountancy, Business Studies, Economics, History, Hindi and others), and current-affairs questions that someone updates.
+- ⬜ Harder and more varied NEET, NDA and CUET questions, so fewer repeat between sets.
 - ⬜ Get the generated questions reviewed by a teacher, or replace them with a hand-made question bank (import via the admin Questions page).
 - ⬜ Diagrams and images in questions.
 - ⬜ A chapter tag on every question, for chapter-wise analysis.

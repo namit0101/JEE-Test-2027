@@ -3,8 +3,12 @@
 // (supabase/migrations: _finalize_attempt) and follows the same rules.
 
 export const SUBJECTS = ['physics', 'chemistry', 'mathematics'];
-export const ALL_SUBJECTS = [...SUBJECTS, 'biology']; // JEE papers use the first three; NEET papers use Biology, not Mathematics
-export const SUBJECT_LABEL = { physics: 'Physics', chemistry: 'Chemistry', mathematics: 'Mathematics', biology: 'Biology' };
+// JEE papers use the first three; NEET adds Biology; NDA and CUET papers add the rest. Pages show subjects in this order.
+export const ALL_SUBJECTS = [...SUBJECTS, 'biology', 'english', 'general_science', 'history', 'geography', 'general_awareness', 'general_test'];
+export const SUBJECT_LABEL = { physics: 'Physics', chemistry: 'Chemistry', mathematics: 'Mathematics', biology: 'Biology',
+  english: 'English', general_science: 'General Science', history: 'History and Polity', geography: 'Geography', general_awareness: 'General Awareness', general_test: 'General Aptitude Test' };
+/** Shorter names, for charts with many subjects. */
+export const SUBJECT_SHORT = { ...SUBJECT_LABEL, general_science: 'Gen. Science', history: 'History', general_awareness: 'Awareness', general_test: 'Aptitude' };
 
 /** Parse a numerical-answer string. Returns a finite number or null. */
 export function parseNumeric(value) {
@@ -59,6 +63,8 @@ export function scoreAttempt(questions, responses) {
     else if (g.is_correct === false) { total.incorrect++; sub.incorrect++; }
     else { total.unanswered++; sub.unanswered++; }
   }
+  // NDA papers cut 0.83 or 1.33 marks: keep two decimals, like the exact numeric type in PostgreSQL.
+  for (const x of [total, ...Object.values(total.subject_scores)]) for (const k of ['score', 'max', 'max_score']) if (k in x) x[k] = Math.round(x[k] * 100) / 100;
   return total;
 }
 

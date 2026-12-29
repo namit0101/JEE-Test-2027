@@ -26,12 +26,12 @@ export const neetNoFromCode = (code) => {
 const LEAVE_OUT = new Set(["Boyle's law", 'Molar volume', 'Carnot engine', 'pH']);
 
 /** A numerical (type-in) template turned into an MCQ. */
-const asMcq = (tpl) => (r) => {
+export const asMcq = (tpl) => (r) => {
   const t = tpl(r), a = t.ans;
   const wrong = Number.isInteger(a) && a < 10 ? [a + 1, a + 2, a > 0 ? a - 1 : a + 3] : [a * 2, a / 2, a * 1.5];
   return { ...t, wrong };
 };
-const fromJee = (subject) => [...TEMPLATES[subject].mcq, ...TEMPLATES[subject].num.map(asMcq)]
+export const fromJee = (subject) => [...TEMPLATES[subject].mcq, ...TEMPLATES[subject].num.map(asMcq)]
   .filter((tpl) => !LEAVE_OUT.has(tpl(withHelpers(() => 0.5)).topic));
 const asTemplates = (tables) => tables.map((t) => (r) => fromTable(r, t));
 

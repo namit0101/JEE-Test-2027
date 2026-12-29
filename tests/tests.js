@@ -11,8 +11,9 @@ import { validateStudyProfile, boardsForState, combosForClass, isStudyProfileCom
 import { SEED_LOOKUPS } from '../js/api/demo-seed.js';
 import { sha256 } from '../js/lib/strong-rng.js';
 import { generateNeetPaper } from '../js/lib/neet/papers.js';
+import { generateExamSet } from '../js/lib/exam-sets.js';
 import { paperByCode } from '../js/lib/paper-sets.js';
-import { SERIES, codeIn, numberIn, seriesOf, seriesOfExam, setInstructions } from '../js/lib/series.js';
+import { SERIES, codeIn, numberIn, seriesOf, seriesOfExam, setInstructions, setName, compensatoryMinutes, cuetSubject, CUET_PLAN } from '../js/lib/series.js';
 import { chapterOfTheDay } from '../js/views/student/hub.js';
 import { TEST_KEYS, loadTests, makeSheet, markSheet, isNew, myPractice, savePractice } from '../js/lib/practice.js';
 import { videoLink } from '../js/lib/videos.js';
@@ -241,7 +242,7 @@ suite(`Question paper sets (${SET_COUNT} sets × 75 questions)`, (test) => {
 });
 
 suite('Demo backend: full student journey (register → pay → exam → resume → submit → summary → result)', async (test) => {
-  const DB_KEY = 'jee2027-demo-db-v5';
+  const DB_KEY = 'jee2027-demo-db-v6';
   const backupDb = localStorage.getItem(DB_KEY);
   const backupSession = sessionStorage.getItem('jee2027-demo-session');
   localStorage.removeItem(DB_KEY);
@@ -261,9 +262,9 @@ suite('Demo backend: full student journey (register → pay → exam → resume 
     await rejects(api.admin.dashboard(), /Admins only/);
     await rejects(api.admin.paperAnswers('JEE27-001'), /Admins only/);
   });
-  test('200 paid paper sets (100 JEE, 100 NEET) are listed; starting without credits is refused', async () => {
+  test('500 paid papers (100 each of JEE, NEET, NDA Maths, NDA GAT, CUET) are listed; starting without credits is refused', async () => {
     const exams = await api.student.myExams();
-    eq(exams.filter((e) => e.is_paid).length, 200);
+    eq(exams.filter((e) => e.is_paid).length, 500);
     setExam = exams.find((e) => e.paper_code === 'JEE27-005');
     await rejects(api.student.startExam(setExam.id), /NO_CREDITS/);
   });
@@ -728,10 +729,12 @@ suite('Phase 1: screens, end to end (demo mode)', async (test) => {
     await api.auth.signIn('student1@demo.local', 'Student@2027');
     let root = box();
     await hub(root, { profile: await api.auth.currentProfile(), navigate: () => {} });
-    eq([...root.querySelectorAll('[data-section]')].map((s) => s.dataset.section), ['board', 'jee', 'neet', 'tests', 'classes', 'results']);
+    eq([...root.querySelectorAll('[data-section]')].map((s) => s.dataset.section), ['board', 'jee', 'neet', 'nda', 'exams', 'tests', 'classes', 'results']);
     eq(root.querySelector('[data-test="open-board"]').getAttribute('href'), '#/board', 'CBSE student can open Board Study');
     eq(root.querySelector('[data-test="open-jee"]').getAttribute('href'), '#/student', 'JEE Main dashboard link unchanged');
     eq(root.querySelector('[data-test="open-neet"]').getAttribute('href'), '#/student/neet');
+    eq(root.querySelector('[data-test="open-nda"]').getAttribute('href'), '#/student/nda');
+    eq(root.querySelector('[data-test="open-exams"]').getAttribute('href'), '#/exams');
     assert(root.textContent.includes('Class 12') && root.textContent.includes('PCM'), 'summary shows class and subjects');
     root.remove();
     await api.auth.signOut();
@@ -1002,9 +1005,9 @@ suite('Phase 3: Boards and Tests screens', async (test) => {
   });
   test('Tests page: upcoming exams link to official sites, and categories open exam pages', async () => {
     const root = await show(tests.default);
-    eq([...root.querySelectorAll('.strip-name')].map((a) => a.getAttribute('href')), ['#/tests/jee-main', '#/tests/neet', '#/tests/class-10', '#/tests/class-12']);
-    eq([...root.querySelectorAll('[data-test="upcoming"] a[target]')].map((a) => new URL(a.href).host), ['jeemain.nta.nic.in', 'neet.nta.nic.in', 'www.cbse.gov.in', 'www.cbse.gov.in']);
-    eq(root.querySelectorAll('[data-category]').length, 3);
+    eq([...root.querySelectorAll('.strip-name')].map((a) => a.getAttribute('href')), ['#/tests/jee-main', '#/tests/neet', '#/tests/nda-maths', '#/tests/nda-gat', '#/tests/cuet', '#/tests/class-10', '#/tests/class-12']);
+    eq([...root.querySelectorAll('[data-test="upcoming"] a[target]')].map((a) => new URL(a.href).host), ['jeemain.nta.nic.in', 'neet.nta.nic.in', 'www.upsc.gov.in', 'www.upsc.gov.in', 'cuet.nta.nic.in', 'www.cbse.gov.in', 'www.cbse.gov.in']);
+    eq(root.querySelectorAll('[data-category]').length, 5);
   });
   test('JEE cards show questions, marks, time and Attempt; 12 at a time', async () => {
     await api.auth.signIn('student1@demo.local', 'Student@2027');
@@ -1075,7 +1078,7 @@ suite('Paper key strength', (test) => {
 
 suite('NEET in the app (demo backend)', (test) => {
   test('a student takes a NEET set: no keys in the paper, subject order, score out of 720', async () => {
-    const DB = 'jee2027-demo-db-v5', SES = 'jee2027-demo-session';
+    const DB = 'jee2027-demo-db-v6', SES = 'jee2027-demo-session';
     const oldDb = localStorage.getItem(DB), oldSes = sessionStorage.getItem(SES);
     localStorage.removeItem(DB);
     try {
@@ -1110,6 +1113,142 @@ suite('NEET in the app (demo backend)', (test) => {
       if (oldDb === null) localStorage.removeItem(DB); else localStorage.setItem(DB, oldDb);
       if (oldSes === null) sessionStorage.removeItem(SES); else sessionStorage.setItem(SES, oldSes);
     }
+  });
+});
+
+suite('NDA and CUET paper sets (100 NDA Maths, 100 NDA GAT, 100 CUET)', (test) => {
+  const GAT = { physics: 25, chemistry: 15, english: 50, general_science: 10, history: 20, geography: 20, general_awareness: 10 };
+  const wanted = (id, n) => (id === 'ndam' ? { mathematics: 120 } : id === 'ndag' ? GAT : { [cuetSubject(n)]: 50 });
+  // The value of an option that is only a number, a fraction, a root or a multiple of pi; otherwise null.
+  const value = (s) => {
+    const js = String(s).replace(/\$|\s/g, '').replace(/\\d?frac\{((?:[^{}]|\{[^{}]*\})*)\}\{((?:[^{}]|\{[^{}]*\})*)\}/g, '(($1)/($2))').replace(/\\d?frac(\d)(\d)/g, '($1/$2)')
+      .replace(/\\sqrt\{?(\d+)\}?/g, '*Math.sqrt($1)').replace(/\\pi/g, '*Math.PI').replace(/(^|[(+\-/])\*/g, '$1');
+    if (!/^[-+*/().\d]*$/.test(js.replace(/Math\.(sqrt|PI)/g, ''))) return null;
+    try { const v = Function(`return ${js}`)(); return typeof v === 'number' ? v : null; } catch { return null; }
+  };
+  const check = (id, salt) => {
+    for (let n = 1; n <= 100; n++) {
+      const p = generateExamSet(id, n, { salt }), s = SERIES[id], count = {};
+      const last = {};
+      for (const q of p.questions) {
+        count[q.subject] = (count[q.subject] || 0) + 1;
+        assert(q.qtype === 'mcq' && q.options.length === 4 && new Set(q.options).size === 4, `${p.code}: options of ${q.content}`);
+        assert(q.correct_option >= 0 && q.correct_option < 4 && q.solution, `${p.code}: key and method`);
+        assert(!/NaN|undefined|Infinity|\$\{|\[object/.test(q.content + q.options.join() + q.solution), `${p.code}: broken text in ${q.content}`);
+        eq([q.marks_correct, q.marks_incorrect], [s.plus, s.minus], p.code);
+        const right = value(q.options[q.correct_option]);
+        if (right !== null) q.options.forEach((o, i) => { const v = value(o); assert(i === q.correct_option || v === null || Math.abs(v - right) > 1e-9, `${p.code}: two equal options in ${q.content}`); });
+        // The database sorts Physics, Chemistry and Mathematics by name and all other subjects by position alone.
+        const group = ['physics', 'chemistry', 'mathematics'].includes(q.subject) ? q.subject : 'other';
+        assert(q.position === (last[group] || 0) + 1, `${p.code}: positions of ${q.subject}`); last[group] = q.position;
+      }
+      eq(count, wanted(id, n), p.code);
+      eq(new Set(p.questions.map((q) => q.content)).size, s.questions, `${p.code} repeats a question`);
+      eq(p.questions.length * s.plus, s.marks, 'total marks');
+    }
+  };
+  for (const id of ['ndam', 'ndag', 'cuet']) {
+    test(`${id}: all 100 papers are valid with the demo key`, () => check(id, DEMO_SALT));
+    test(`${id}: all 100 papers are valid with another secret key`, () => check(id, 'another-secret-key-2027'));
+  }
+  test('every formula in 60 papers renders without an error', () => {
+    const bad = [];
+    for (const [id, ns] of [['ndam', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49]], ['ndag', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]], ['cuet', [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]]]) {
+      for (const n of ns) for (const q of generateExamSet(id, n).questions) for (const text of [q.content, q.solution, ...q.options]) {
+        const bits = text.split('$');
+        if (bits.length % 2 === 0) { bad.push(`${id} ${n}: open $ in ${text}`); continue; }
+        bits.forEach((x, i) => {
+          if (i % 2) { try { window.katex.renderToString(x, { throwOnError: true, strict: false }); } catch (e) { bad.push(`${id} ${n}: ${x} — ${e.message.slice(0, 80)}`); } }
+          else if (/\\[a-z]/i.test(x)) bad.push(`${id} ${n}: LaTeX outside a formula: ${x.slice(0, 80)}`);
+        });
+      }
+    }
+    eq(bad.slice(0, 5), []);
+  });
+  test('same key gives the same paper; another key and another set give another paper', () => {
+    for (const id of ['ndam', 'ndag', 'cuet']) {
+      const sig = (salt, n = 7) => JSON.stringify(paperByCode(codeIn(SERIES[id], n), { salt }).questions.map((q) => [q.content, q.correct_option]));
+      eq(sig('a-key-of-16-chars'), sig('a-key-of-16-chars'));
+      assert(sig('a-key-of-16-chars') !== sig('a-key-of-16-charz') && sig('a-key-of-16-chars') !== sig('a-key-of-16-chars', 8), id);
+    }
+  });
+  test('codes, names, subjects and time', () => {
+    eq(['NDA27-M001', 'nda27-g100', 'CUET27-041'].map((c) => seriesOf(c).id), ['ndam', 'ndag', 'cuet']);
+    for (const c of ['NDA27-001', 'NDA27-M000', 'NDA27-G101', 'CUET27-101', 'CUET27-M01']) eq(seriesOf(c), null, c);
+    eq(CUET_PLAN.reduce((n, x) => n + x[1], 0), 100);
+    eq([1, 20, 21, 41, 56, 71, 86, 100].map(cuetSubject), ['english', 'english', 'general_test', 'physics', 'chemistry', 'mathematics', 'biology', 'biology']);
+    for (const s of Object.values(SERIES)) eq(seriesOfExam({ name: setName(s, codeIn(s, 1)) }).id, s.id, 'found from the name alone, as on the result page');
+    assert(setName(SERIES.cuet, 'CUET27-041').includes('Physics'));
+    eq(Object.values(SERIES).map(compensatoryMinutes), [240, 240, 200, 200, 80]);
+  });
+  test('instructions give the right marks and do not call the pattern official', () => {
+    for (const [id, marks] of [['ndam', '+2.5 for a correct answer, −0.83'], ['ndag', '+4 for a correct answer, −1.33'], ['cuet', '+5 for a correct answer, −1 ']]) {
+      const text = setInstructions(SERIES[id]);
+      assert(text.includes(marks), `${id}: ${marks}`); assert(!/official/i.test(text), id);
+    }
+    assert(/not published yet/.test(setInstructions(SERIES.cuet)) && /could not check/.test(setInstructions(SERIES.ndag)));
+  });
+  test('scores with 2.5, 0.83 and 1.33 marks have at most two decimals', () => {
+    const q = (id) => ({ id, subject: 'mathematics', qtype: 'mcq', correct_option: 0, marks_correct: 2.5, marks_incorrect: -0.83 });
+    const qs = ['a', 'b', 'c', 'd'].map(q);
+    const r = scoreAttempt(qs, { a: { selected_option: 0 }, b: { selected_option: 1 }, c: { selected_option: 1 }, d: { selected_option: 1 } });
+    eq([r.score, r.subject_scores.mathematics.score, r.max_score], [0.01, 0.01, 10]);
+  });
+  test('help guide understands NDA and CUET', () => {
+    eq(['NDA27-M014', 'nda27 g014', 'CUET27-014'].map((x) => reply(x, { role: 'student' }).lookup), [{ type: 'code', no: 14, series: 'ndam' }, { type: 'code', no: 14, series: 'ndag' }, { type: 'code', no: 14, series: 'cuet' }]);
+    assert(reply('nda exam pattern').lines[0].includes('120 MCQs')); assert(reply('cuet marking scheme').lines[0].includes('50 MCQs'));
+  });
+});
+
+suite('NDA and CUET in the app (demo backend)', async (test) => {
+  const DB = 'jee2027-demo-db-v6', SES = 'jee2027-demo-session';
+  const oldDb = localStorage.getItem(DB), oldSes = sessionStorage.getItem(SES);
+  localStorage.removeItem(DB);
+  const { createDemoApi } = await import('../js/api/demo.js');
+  const api = createDemoApi();
+  const email = `nda${Date.now()}@demo.local`;
+  test('a student takes a GAT and a CUET paper: keys hidden, subject order, exact marks', async () => {
+    await api.auth.register({ email, password: 'Testing@123', full_name: 'Nda Student' });
+    const wantOrder = { 'NDA27-G002': SERIES.ndag.subjects, 'CUET27-057': ['chemistry'] };
+    for (const [code, order] of Object.entries(wantOrder)) {
+      await api.auth.signIn('admin@demo.local', 'Admin@2027');
+      const keys = await api.admin.paperAnswers(code);
+      await api.auth.signIn(email, 'Testing@123');
+      await rejects(api.admin.paperAnswers(code), /Admins only/);
+      const e = (await api.student.myExams()).find((x) => x.paper_code === code), s = seriesOf(code);
+      eq([e.question_count, e.duration_minutes], [s.questions, s.minutes]);
+      if (code.startsWith('NDA')) { await rejects(api.student.startExam(e.id), /NO_CREDITS/); await api.student.demoPay('PACK5', true); }
+      const id = (await api.student.startExam(e.id)).attempt_id;
+      const paper = await api.student.getPaper(id);
+      eq([...new Set(paper.questions.map((q) => q.subject))], order, code);
+      eq(paper.questions.map((q) => q.content), keys.map((q) => q.content), 'same order as the answer page');
+      for (const q of paper.questions) assert(!('correct_option' in q) && !('solution' in q), 'key leaked');
+      for (const [i, q] of paper.questions.slice(-3).entries()) {
+        const key = keys.find((k) => k.content === q.content).correct_option;
+        await api.student.saveResponse(id, q.id, { selected_option: i < 2 ? key : (key + 1) % 4 });
+      }
+      await api.student.submit(id);
+      const r = await api.student.myResult(id);
+      eq([r.score, r.max_score, r.correct, r.incorrect], [Math.round((2 * s.plus + s.minus) * 100) / 100, s.marks, 2, 1], code);
+    }
+    eq((await api.student.account()).entitlement.credits, 3, 'one credit for each paper');
+  });
+  test('syllabus pages: pattern, warning, official link, and what is not covered', async () => {
+    const { syllabus, default: exams } = await import('../js/views/student/exams.js');
+    const root = document.createElement('div');
+    await syllabus(root, { params: { exam: 'nda' } });
+    assert(/could not read the official UPSC notice/.test(root.textContent) && /teacher has not checked/.test(root.textContent));
+    assert(root.querySelector('a[href="https://www.upsc.gov.in/"][rel="noopener noreferrer"]') && root.querySelectorAll('[data-syllabus]').length === 3);
+    await syllabus(root, { params: { exam: 'cuet' } });
+    assert(/2027 bulletin/.test(root.textContent) && /do not have papers here yet/.test(root.textContent) && root.querySelectorAll('[data-syllabus]').length === 6);
+    await syllabus(root, { params: { exam: 'constructor' } });
+    eq(root.querySelectorAll('[data-syllabus]').length, 0, 'unknown exam');
+    await exams(root);
+    eq([...root.querySelectorAll('[data-exam="cuet"] a')].map((a) => a.getAttribute('href')), ['#/student/cuet', '#/syllabus/cuet', '#/student/papers/cuet']);
+  });
+  test('put the demo data back', () => {
+    if (oldDb === null) localStorage.removeItem(DB); else localStorage.setItem(DB, oldDb);
+    if (oldSes === null) sessionStorage.removeItem(SES); else sessionStorage.setItem(SES, oldSes);
   });
 });
 

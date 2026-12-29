@@ -81,7 +81,7 @@ body.cbt-mode { overflow: hidden; }
 body.cbt-mode #app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 body.cbt-mode .bare { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 body.cbt-mode .cbt { flex: 1; min-height: 0; height: auto; }
-.cbt { grid-template-rows: auto auto minmax(0, 1fr) auto; background: #f7f9fc; }
+.cbt { grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); background: #f7f9fc; }
 .cbt-body { min-height: 0; overflow: hidden; }
 .cbt-question, .cbt-side { overflow-y: auto; }
 
@@ -103,7 +103,7 @@ body.cbt-mode .cbt { flex: 1; min-height: 0; height: auto; }
 .cbt-timer.low .arc { stroke: #fff; }
 
 .cbt-subrow { display: flex; align-items: center; background: var(--header); border-bottom: 1px solid var(--border); padding-right: 18px; gap: 14px; }
-.cbt-subrow .cbt-subjects { flex: 1; border-bottom: 0; background: transparent; }
+.cbt-subrow .cbt-subjects { flex: 1; min-width: 0; border-bottom: 0; background: transparent; }
 .cbt-subjects button { position: relative; transition: color .15s, background .15s; border-radius: 8px 8px 0 0; }
 .cbt-subjects button:hover { background: rgba(255,255,255,.5); }
 .cbt-subjects button .cnt { background: rgba(31,95,168,.1); padding: 1px 7px; border-radius: 999px; }
@@ -157,3 +157,6 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border: 1px soli
   .palette { grid-template-columns: repeat(8, 1fr); }
   .cbt-candidate { display: none; }
 }
+
+/* Papers with many subjects (NDA GAT has 7): show every tab on a computer, scroll them on a phone. */
+@media (min-width: 901px) { .cbt-subrow .cbt-subjects { flex-wrap: wrap; } }

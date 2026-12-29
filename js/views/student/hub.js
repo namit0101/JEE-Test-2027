@@ -7,7 +7,7 @@ import { isStudyProfileComplete, validateStudyProfile } from '../../lib/study-pr
 import { boardStudyState, subjectsOf, loadCourse, chaptersOf } from '../../lib/board-study.js';
 import { myPractice } from '../../lib/practice.js';
 import { ALL_SUBJECTS } from '../../lib/scoring.js';
-import { SERIES, seriesOf, seriesOfExam } from '../../lib/series.js';
+import { SECTIONS, seriesOf, seriesOfExam } from '../../lib/series.js';
 import { lineChart, columns, ring, COLORS } from '../../lib/charts.js';
 import { examState, performance, trendPoints, statCard } from './home.js';
 import { studyFields } from '../study-form.js';
@@ -53,7 +53,7 @@ export default async function hub(root, { profile, navigate }) {
   const completed = exams.filter((e) => examState(e) === 'completed');
   const running = exams.filter((e) => examState(e) === 'in_progress');
   const perf = await performance(completed, ALL_SUBJECTS);
-  const inSeries = (list, s) => list.filter((e) => seriesOfExam(e) === s).length;
+  const inSection = (list, s) => list.filter((e) => s.series.includes(seriesOfExam(e))).length;
   const ent = account.entitlement;
   const attempted = perf.totals.c + perf.totals.i;
 
@@ -88,16 +88,20 @@ export default async function hub(root, { profile, navigate }) {
   });
   const examTile = (s, color, icon, text, test) => tile({
     id: s.id, color, icon, title: s.title, text,
-    facts: [t('hub.n_papers', { n: exams.filter((e) => seriesOf(e.paper_code) === s).length }), t('hub.n_done', { n: inSeries(completed, s) })],
-    action: go(`#${s.home}`, open(s.label), 'btn-primary', test),
+    facts: [t('hub.n_papers', { n: exams.filter((e) => s.series.includes(seriesOf(e.paper_code))).length }), t('hub.n_done', { n: inSection(completed, s) })],
+    action: go(`#${s.series[0].home}`, open(s.label), 'btn-primary', test),
   });
 
   mount(root, hero, stats,
     h('h2', { class: 'hub-heading' }, t('hub.pick')),
     h('div', { class: 'hub-tiles' },
       boardTile,
-      examTile(SERIES.jee, 'orange', '🚀', t('hub.jee_desc'), 'open-jee'),
-      examTile(SERIES.neet, 'green', '🩺', t('hub.neet_desc'), 'open-neet'),
+      examTile(SECTIONS.jee, 'orange', '🚀', t('hub.jee_desc'), 'open-jee'),
+      examTile(SECTIONS.neet, 'green', '🩺', t('hub.neet_desc'), 'open-neet'),
+      examTile(SECTIONS.nda, 'olive', '🎖️', t('hub.nda_desc'), 'open-nda'),
+      tile({ id: 'exams', color: 'teal', icon: '🎓', title: t('hub.exams_title'), text: t('hub.exams_desc'),
+        facts: ['CUET', t('hub.n_papers', { n: exams.filter((e) => SECTIONS.cuet.series.includes(seriesOf(e.paper_code))).length }), t('hub.n_done', { n: inSection(completed, SECTIONS.cuet) })],
+        action: go('#/exams', open(t('hub.exams_title')), 'btn-primary', 'open-exams') }),
       tile({ id: 'tests', color: 'purple', icon: '⏱️', title: t('hub.tests_title'), text: t('hub.tests_desc'), action: go('#/tests', open(t('hub.tests_title'))) }),
       tile({ id: 'classes', color: 'navy', icon: '🏫', title: t('hub.classes_title'), text: t('hub.classes_desc'), facts: [t('hub.free')], action: go('#/boards', open(t('hub.classes_title'))) }),
       tile({ id: 'results', color: 'gold', icon: '📈', title: t('hub.history_title'), text: t('hub.history_desc'),

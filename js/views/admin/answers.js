@@ -1,18 +1,22 @@
-// "JEE 2027 Answer" tab, with a NEET switch: answer + full method for every question, by question-paper code.
+// "JEE 2027 Answer" tab, with a tab for each series (NEET, NDA, CUET): answer + full method for every question, by question-paper code.
 // Admin only (answer keys). Also imports the paper sets into Supabase with the secret paper key.
 import { api, IS_DEMO } from '../../api/index.js';
 import { h, mount, field, toast, errorText, badge, emptyState, loading, select } from '../../lib/dom.js';
 import { rich } from '../../lib/rich.js';
 import { SUBJECT_LABEL } from '../../lib/scoring.js';
-import { SERIES, seriesOf, codeIn, numberIn } from '../../lib/series.js';
+import { SERIES, seriesOf, codeIn, numberIn, subjectsOfCode } from '../../lib/series.js';
+
+const NEW_SUBJECTS = '20261229000004_neet.sql and then 20261230000005_nda_cuet.sql';
+const MIGRATION = { neet: '20261229000004_neet.sql', ndag: NEW_SUBJECTS, cuet: NEW_SUBJECTS };
 
 export default async function answers(root, { params, navigate }) {
   const { paperByCode } = await import('../../lib/paper-sets.js');
   const series = seriesOf(params.code) || SERIES.jee;
-  const SUBJECTS = series.subjects, SET_COUNT = series.count;
+  const SET_COUNT = series.count;
   const codes = Array.from({ length: SET_COUNT }, (_, i) => codeIn(series, i + 1));
   const code = codes[(numberIn(series, params.code) || 1) - 1];
   const no = numberIn(series, code);
+  const SUBJECTS = subjectsOfCode(series, code);
   const imported = new Set((await api.admin.importedPaperCodes()).filter((c) => seriesOf(c) === series));
   let subject = 'all';
   let previewKey = ''; // Supabase mode: generate a not-yet-imported set locally with the secret key (never stored)
@@ -78,7 +82,7 @@ export default async function answers(root, { params, navigate }) {
     const publish = h('input', { type: 'checkbox', checked: true });
     mount(keyArea, h('details', { class: 'card no-print', open: imported.size === 0 },
       h('summary', {}, h('b', {}, `Import ${series.label} paper sets into the database (${imported.size} of ${SET_COUNT} imported)`)),
-      series.id === 'neet' ? h('p', { class: 'note-dark' }, 'First run supabase/migrations/20261229000004_neet.sql in Supabase. Without it the import stops, because Biology is not a subject yet.') : null,
+      MIGRATION[series.id] ? h('p', { class: 'note-dark' }, `First run supabase/migrations/${MIGRATION[series.id]} in Supabase. Without it the import stops, because the database does not know the new subjects yet.`) : null,
       h('p', { class: 'muted' }, 'The generator code is public, so every set is made from your secret paper key. Keep the key private and use the same key every time (store it in a password manager). It is never saved by this app.'),
       h('div', { class: 'form-grid' },
         field('Secret paper key (min. 12 characters)', keyInput),
@@ -104,7 +108,7 @@ export default async function answers(root, { params, navigate }) {
 
   mount(root,
     h('div', { class: 'page-head' },
-      h('div', {}, h('h1', {}, `${series.id === 'neet' ? 'NEET' : 'JEE'} 2027 Answer`), h('p', {}, `Answer and full method for every question, by question-paper code (${SET_COUNT} sets × ${SUBJECTS.map((s) => SUBJECT_LABEL[s]).join(', ')}). Admin only.`)),
+      h('div', {}, h('h1', {}, `${series.id === 'jee' ? 'JEE' : series.label} 2027 Answer`), h('p', {}, `Answer and full method for every question, by question-paper code (${SET_COUNT} sets). Subjects in this set: ${SUBJECTS.map((s) => SUBJECT_LABEL[s]).join(", ")}. Admin only.`)),
       h('div', { class: 'toolbar no-print' }, codeSel, subjSel,
         h('button', { class: 'btn', disabled: no === 1, onclick: () => navigate(`/admin/answers/${codes[no - 2]}`) }, '‹ Prev'),
         h('button', { class: 'btn', disabled: no === SET_COUNT, onclick: () => navigate(`/admin/answers/${codes[no]}`) }, 'Next ›'),

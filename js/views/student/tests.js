@@ -4,7 +4,8 @@ import { h, mount, emptyState } from '../../lib/dom.js';
 import { t } from '../../lib/i18n.js';
 import { loadCourse, chaptersOf } from '../../lib/board-study.js';
 import { loadTests, myPractice, isNew, TEST_KEYS, TEST_MINUTES, TESTS_ADDED } from '../../lib/practice.js';
-import { SERIES, seriesOf, seriesOfExam, numberIn } from '../../lib/series.js';
+import { SERIES, seriesOf, seriesOfExam, numberIn, cuetSubject } from '../../lib/series.js';
+import { SUBJECT_LABEL } from '../../lib/scoring.js';
 import { examState, startPaper } from './home.js';
 import { back, head, subjectName } from './board.js';
 
@@ -13,6 +14,9 @@ const CBSE_DATES = 'https://www.cbse.gov.in/cbsenew/examination_circular.html';
 const EXAMS = {
   'jee-main': { name: () => 'JEE Main 2027', category: 'engineering', series: SERIES.jee, official: 'https://jeemain.nta.nic.in/' },
   neet: { name: () => SERIES.neet.title, category: 'medical', series: SERIES.neet, official: 'https://neet.nta.nic.in/' },
+  'nda-maths': { name: () => `${SERIES.ndam.title}: ${SUBJECT_LABEL.mathematics}`, category: 'defence', series: SERIES.ndam, official: 'https://www.upsc.gov.in/' },
+  'nda-gat': { name: () => `${SERIES.ndag.title}: General Ability Test`, category: 'defence', series: SERIES.ndag, official: 'https://www.upsc.gov.in/' },
+  cuet: { name: () => SERIES.cuet.title, category: 'university', series: SERIES.cuet, official: 'https://cuet.nta.nic.in/' },
   'class-10': { name: () => `CBSE ${t('sp.class_n', { n: 10 })}`, category: 'boards', classLevel: 10, official: CBSE_DATES },
   'class-12': { name: () => `CBSE ${t('sp.class_n', { n: 12 })}`, category: 'boards', classLevel: 12, official: CBSE_DATES },
 };
@@ -50,7 +54,7 @@ export default async function tests(root) {
       h('div', { class: 'exam-strip' }, Object.entries(EXAMS).map(([id, e]) => h('div', { class: 'card' },
         h('a', { class: 'strip-name', href: link(id) }, e.name()),
         h('a', { class: 'small', href: e.official, target: '_blank', rel: 'noopener noreferrer' }, t('ts.official_dates')))))),
-    ['engineering', 'medical', 'boards'].map((cat) => h('section', { 'data-category': cat }, h('h2', {}, t(`ts.cat_${cat}`)),
+    ['engineering', 'medical', 'defence', 'university', 'boards'].map((cat) => h('section', { 'data-category': cat }, h('h2', {}, t(`ts.cat_${cat}`)),
       h('div', { class: 'exam-list' }, Object.entries(EXAMS).filter(([, e]) => e.category === cat).map(([id, e]) =>
         h('div', { class: 'exam-card' }, h('h3', {}, e.name()),
           h('p', { class: 'muted' }, t(`ts.${cat === 'boards' ? 'boards' : e.series.id}_desc`)),
@@ -67,7 +71,7 @@ async function paperCards(series, navigate) {
       : st === 'completed' && e.attempt ? go(t('ts.result'), `/student/${e.results_published ? 'result' : 'summary'}/${e.attempt.id}`)
       : h('span', { class: 'muted' }, t(st === 'upcoming' ? 'ts.not_open' : 'ts.closed'));
     return testCard({
-      exam: series.title, name: seriesOf(e.paper_code) ? `${t('ts.mock')} ${numberIn(series, e.paper_code)}` : e.name,
+      exam: series.title, name: seriesOf(e.paper_code) ? `${t('ts.mock')} ${numberIn(series, e.paper_code)}${series.id === 'cuet' ? `: ${SUBJECT_LABEL[cuetSubject(numberIn(series, e.paper_code))]}` : ''}` : e.name,
       fresh: !e.attempt && isNew(e.start_at, Date.parse(e.server_now)), attempts: e.attempt ? 1 : 0,
       tags: h('span', { class: 'badge' }, t(!e.is_paid ? 'ts.free' : e.unlocked ? 'ts.unlocked' : 'ts.paid')),
       // Only the paper sets have fixed marks. An admin can change them in other exams.

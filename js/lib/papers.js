@@ -501,8 +501,8 @@ const MAT_MCQ = [
 const MAT_NUM = [
   (r) => { const k = r.int(2, 9), fn = r.pick(['sin', 'tan']);
     return { chapter: 'Limits and Continuity', topic: 'Standard limits', difficulty: 'easy',
-      content: R`The value of $\displaystyle\lim_{x \to 0} \frac{\${fn} ${k}x}{x}$ is ________.`,
-      ans: k, solution: R`$\displaystyle\lim_{x\to0}\frac{\${fn} ${k}x}{${k}x} = 1$, so the limit $= ${k}$.` }; },
+      content: R`The value of $\displaystyle\lim_{x \to 0} \frac{${'\\' + fn} ${k}x}{x}$ is ________.`,
+      ans: k, solution: R`$\displaystyle\lim_{x\to0}\frac{${'\\' + fn} ${k}x}{${k}x} = 1$, so the limit $= ${k}$.` }; },
   (r) => { const [a, b, c, m] = r.pick(QUADS);
     return { chapter: 'Vector Algebra', topic: 'Magnitude of a vector', difficulty: 'easy',
       content: R`If $\vec a = ${vecStr([a, b, c])}$, then $|\vec a|$ is ________.`,

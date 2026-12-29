@@ -2,6 +2,7 @@
 import { h, mount, field, formData, toast } from '../lib/dom.js';
 import { OWNER, telLink, mailLink, initials } from '../lib/site-info.js';
 import { openGuide } from '../lib/guide-bot.js';
+import { SECTIONS } from '../lib/series.js';
 
 const startHref = (profile) => (profile ? (profile.role === 'admin' ? '#/admin' : '#/student/papers') : '#/register');
 
@@ -32,13 +33,13 @@ export async function overview(root, { profile }) {
       h('div', { class: 'steps' },
         step('1', 'Create your account', 'Register with your name and email. It takes a minute and you get a student ID.'),
         step('2', 'Choose a plan', '₹100 for 5 papers, or ₹500 for unlimited papers. Pay by UPI; your plan starts once the payment is checked.'),
-        step('3', 'Open Question Papers', 'Every set has a code: JEE27-001 to JEE27-100, or NEET27-001 to NEET27-100. Pick one and read the instructions.'),
-        step('4', 'Take the test, see your summary', 'One 3-hour timer, a palette for answered / not answered / marked questions, and a summary the moment you submit.'))),
+        step('3', 'Open Question Papers', 'Every set has a code, such as JEE27-001, NEET27-001, NDA27-M001 or CUET27-001. Pick one and read the instructions.'),
+        step('4', 'Take the test, see your summary', 'One timer for the whole paper, a palette for answered / not answered / marked questions, and a summary the moment you submit.'))),
 
     h('section', { class: 'ov-section' },
       h('h2', {}, 'What you get'),
       h('div', { class: 'features' },
-        feature('📝', 'Full-length papers', '100 JEE Main papers (20 MCQs + 5 numerical questions per subject) and 100 NEET papers (180 MCQs, with Biology).'),
+        feature('📝', 'Full-length papers', '100 JEE Main papers (20 MCQs + 5 numerical questions per subject) 100 NEET papers (180 MCQs, with Biology), 100 NDA sets (Mathematics and General Ability Test) and 100 CUET papers (6 subjects).'),
         feature('⏱', 'Real exam timer', 'The timer starts when you start the paper and keeps running, just as in the real exam.'),
         feature('🔖', 'Skip, mark and come back', 'Jump to any question from the palette. Mark questions for review and return before you submit.'),
         feature('💾', 'Never lose an answer', 'Answers save automatically. If the internet or power goes, sign in again and resume at the same question.'),
@@ -51,6 +52,8 @@ export async function overview(root, { profile }) {
       h('h2', {}, 'Exam pattern used'),
       h('div', { class: 'card' },
         h('p', {}, h('b', {}, 'NEET: '), '180 MCQs (Physics 45, Chemistry 45, Biology 90) · 720 marks · 180 minutes · same marking. This follows the last pattern published by NTA, not an official 2027 pattern.'),
+        h('p', {}, h('b', {}, 'NDA: '), 'Mathematics, 120 MCQs, 300 marks (+2.5, −0.83) and General Ability Test, 150 MCQs, 600 marks (+4, −1.33) · 150 minutes each. ', SECTIONS.nda.note),
+        h('p', {}, h('b', {}, 'CUET: '), 'One subject in each paper, 50 MCQs · 250 marks · 60 minutes · +5, −1. ', SECTIONS.cuet.note),
         h('p', {}, h('b', {}, 'JEE Main: '), '75 questions (25 each in Physics, Chemistry and Mathematics; in each subject 20 MCQs and 5 numerical-value questions) · 300 marks · 180 minutes · +4 for a correct answer, −1 for a wrong answer, 0 if left blank.'),
         h('p', { class: 'muted', style: { margin: 0 } }, 'The JEE papers follow the JEE Main Paper 1 structure of recent years. It is not the official 2027 pattern: if NTA announces changes for 2027, the papers here will be updated to match.'))),
 

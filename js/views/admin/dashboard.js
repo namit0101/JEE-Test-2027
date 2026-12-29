@@ -1,6 +1,6 @@
 import { api } from '../../api/index.js';
 import { h, mount, emptyState } from '../../lib/dom.js';
-import { ALL_SUBJECTS as SUBJECTS, SUBJECT_LABEL, percentage } from '../../lib/scoring.js';
+import { ALL_SUBJECTS as SUBJECTS, SUBJECT_LABEL, SUBJECT_SHORT, percentage } from '../../lib/scoring.js';
 import { donut, legend, columns, COLORS, SUBJECT_COLOR } from '../../lib/charts.js';
 
 const stat = (icon, label, value, sub) => h('div', { class: 'stat stat-icon' }, h('span', { class: 'ico', 'aria-hidden': 'true' }, icon),
@@ -56,9 +56,9 @@ export default async function dashboard(root) {
         h('div', { class: 'donut-row' }, donut(statusSeg, { center: String(exams.length), sub: 'exams', size: 150, thickness: 22 }), legend(statusSeg))),
       h('div', { class: 'card' }, h('h2', {}, 'Plans sold'),
         h('div', { class: 'donut-row' }, donut(planSeg, { center: String(paid.length), sub: 'orders', size: 150, thickness: 22 }), legend(planSeg))),
-      h('div', { class: 'card' }, h('h2', {}, 'Average by subject'), h('p', { class: 'muted' }, 'Marks out of 100 per subject'),
+      h('div', { class: 'card' }, h('h2', {}, 'Average by subject'), h('p', { class: 'muted' }, 'Average marks per subject, all exams together (subjects have different total marks)'),
         Object.keys(d.subject_average || {}).length
-          ? columns(SUBJECTS.map((s) => ({ label: SUBJECT_LABEL[s], value: Number(d.subject_average?.[s] ?? 0), color: SUBJECT_COLOR[s] })), { width: 360, height: 200, max: 100 })
+          ? columns(SUBJECTS.filter((s) => d.subject_average?.[s] !== undefined && d.subject_average[s] !== null).map((s) => ({ label: SUBJECT_SHORT[s], value: Number(d.subject_average?.[s] ?? 0), color: SUBJECT_COLOR[s] })), { width: 360, height: 200, max: 100 })
           : emptyState('No submitted attempts yet.'))),
     h('div', { class: 'grid grid-2', style: { marginTop: '16px' } },
       h('div', { class: 'card' }, h('h2', {}, 'Score distribution'), h('p', { class: 'muted' }, 'Number of attempts by percentage band'),

@@ -1,7 +1,8 @@
 // Small dependency-free SVG charts in the DTC palette.
 const NS = 'http://www.w3.org/2000/svg';
 export const COLORS = { blue: '#1f5fa8', orange: '#e07b1f', ink: '#152238', green: '#2e9e5b', purple: '#6b3fa0', red: '#c0392b', grey: '#b7c2cf', soft: '#eef4fb' };
-export const SUBJECT_COLOR = { physics: COLORS.blue, chemistry: COLORS.green, mathematics: COLORS.orange, biology: COLORS.purple };
+export const SUBJECT_COLOR = { physics: COLORS.blue, chemistry: COLORS.green, mathematics: COLORS.orange, biology: COLORS.purple,
+  english: COLORS.orange, general_science: COLORS.purple, history: '#7a5c00', geography: '#0f766e', general_awareness: '#1d3a63', general_test: COLORS.blue };
 
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElementNS(NS, tag);

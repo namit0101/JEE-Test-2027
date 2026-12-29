@@ -3,24 +3,29 @@
 // papers (through the normal student API, so it only ever sees that student's own data).
 import { h, mount } from './dom.js';
 import { OWNER } from './site-info.js';
-import { SERIES, codeIn } from './series.js';
+import { SERIES, SECTIONS, codeIn } from './series.js';
 
 // ------------------------------------------------------------------ pure logic (tested)
 
 const norm = (s) => ` ${String(s || '').toLowerCase().replace(/[^a-z0-9₹\s-]/g, ' ').replace(/\s+/g, ' ').trim()} `;
 const has = (t, words) => words.some((w) => t.includes(w.includes(' ') ? w : ` ${w}`));
 
-/** Pull a paper set number (1–100) out of text like "JEE27-014", "NEET27-014", "paper 14", "set no 7". */
+/** Pull a paper set number (1–100) out of text like "JEE27-014", "NDA27-G014", "CUET27-014", "paper 14", "set no 7". */
 export function parsePaperNo(text) {
   const s = String(text || '').toLowerCase();
-  const m = s.match(/(?:jee|neet)\s*-?\s*27\s*-?\s*(\d{1,3})\b/) || s.match(/\b(?:paper|set|test|code)\s*(?:no\.?|number|#)?\s*-?\s*(\d{1,3})\b/) || s.match(/#\s*(\d{1,3})\b/);
+  const m = s.match(/(?:jee|neet|nda|cuet)\s*-?\s*27\s*-?\s*[mg]?\s*-?\s*(\d{1,3})\b/) || s.match(/\b(?:paper|set|test|code)\s*(?:no\.?|number|#)?\s*-?\s*(\d{1,3})\b/) || s.match(/#\s*(\d{1,3})\b/);
   if (!m) return null;
   const n = Number(m[1]);
   return n >= 1 && n <= 100 ? n : null;
 }
 
-/** 'neet' when the message mentions NEET, otherwise 'jee'. */
-export const seriesIn = (text) => (/\bneet/i.test(String(text || '')) ? 'neet' : 'jee');
+/** The paper series a message is about: 'neet', 'cuet', 'ndam' (Maths), 'ndag' (General Ability Test), otherwise 'jee'. */
+export function seriesIn(text) {
+  const s = String(text || '').toLowerCase();
+  if (/\bneet/.test(s)) return 'neet';
+  if (/\bcuet/.test(s)) return 'cuet';
+  return /\bnda/.test(s) ? (/\bgat\b|general ability|27\s*-?\s*g/.test(s) ? 'ndag' : 'ndam') : 'jee';
+}
 export const codeOf = (n, series = 'jee') => codeIn(SERIES[series], n);
 
 const INTENTS = [
@@ -67,11 +72,11 @@ export function reply(text, ctx = {}) {
 
   switch (intent) {
     case 'greet':
-      return { lines: [`Hi! 👋 I'm the help guide for this JEE Main and NEET 2027 practice portal, made by ${OWNER.name}.`, 'What do you need help with?'], actions: quick(role) };
+      return { lines: [`Hi! 👋 I'm the help guide for this JEE Main, NEET, NDA and CUET 2027 practice portal, made by ${OWNER.name}.`, 'What do you need help with?'], actions: quick(role) };
     case 'thanks':
       return { lines: ['You\'re welcome. All the best for your exam! 💪'], actions: [] };
     case 'about':
-      return { lines: [`This portal was made by ${OWNER.name}, a student, for students preparing for JEE Main, NEET and CBSE boards.`, 'It gives you full-length practice papers in the real computer-based test format.'], actions: [{ label: 'About this site', route: '/about' }, { label: 'Contact', route: '/contact' }] };
+      return { lines: [`This portal was made by ${OWNER.name}, a student, for students preparing for JEE Main, NEET, NDA, CUET and CBSE boards.`, 'It gives you full-length practice papers in the real computer-based test format.'], actions: [{ label: 'About this site', route: '/about' }, { label: 'Contact', route: '/contact' }] };
     case 'contact':
       return { lines: [`You can reach ${OWNER.name} directly:`, `📞 ${OWNER.phoneDisplay}`, `✉️ ${OWNER.email}`, 'For a payment problem, mention your UTR number. For a question error, mention the paper code and question number.'], actions: [{ label: 'Contact page', route: '/contact' }, { label: 'Call', href: `tel:+91${OWNER.phone}` }, { label: 'Email', href: `mailto:${OWNER.email}` }] };
     case 'login':
@@ -94,28 +99,30 @@ export function reply(text, ctx = {}) {
     case 'results':
       return { lines: ['Right after you submit you see a summary (answered, not answered, marked).', 'Your full result, the correct answers and the worked methods appear once results are published for that paper.', 'Find all your past attempts under History.'], actions: student ? [{ label: 'History', route: '/student/history' }, { label: 'Dashboard', route: '/student' }] : signIn };
     case 'timer':
-      return { lines: ['Each paper has one 180-minute timer for all three subjects (students with compensatory time get more).', 'It starts when you click Start and keeps running even if you close the page, as in the real exam.', 'When time is up, the paper is submitted automatically with the answers you have saved.'], actions: [] };
+      return { lines: ['Each paper has one timer for the whole paper: JEE Main and NEET 180 minutes, each NDA paper 150 minutes, CUET 60 minutes (students with compensatory time get more).', 'It starts when you click Start and keeps running even if you close the page, as in the real exam.', 'When time is up, the paper is submitted automatically with the answers you have saved.'], actions: [] };
     case 'palette':
       return { lines: ['The question palette on the right shows every question: answered, not answered, marked for review, or not visited.', 'Click any number to jump to it. “Mark for review” lets you come back later.', 'Shortcuts: A–D or 1–4 choose an option · N next · P previous · M mark · X clear · F full screen.'], actions: [] };
     case 'pattern':
       if (seriesIn(text) === 'neet') return { lines: ['NEET papers here have 180 MCQs: Physics 45, Chemistry 45 and Biology 90. 720 marks, 180 minutes.', 'Marking: +4 correct, −1 wrong, 0 if left blank.', 'This follows the last pattern published by NTA; the 2027 pattern is not published yet.'], actions: [{ label: 'About this site', route: '/about' }] };
+      if (/^nda/.test(seriesIn(text))) return { lines: ['An NDA set has two papers, 150 minutes each. Mathematics: 120 MCQs, 300 marks, +2.5 correct, −0.83 wrong. General Ability Test: 150 MCQs, 600 marks, +4 correct, −1.33 wrong.', SECTIONS.nda.note], actions: [{ label: 'NDA syllabus', route: SECTIONS.nda.syllabus }] };
+      if (seriesIn(text) === 'cuet') return { lines: ['A CUET paper is one subject: 50 MCQs, 250 marks, 60 minutes. +5 correct, −1 wrong, 0 if left blank.', SECTIONS.cuet.note], actions: [{ label: 'CUET syllabus', route: SECTIONS.cuet.syllabus }] };
       return { lines: ['75 questions: 25 each in Physics, Chemistry and Mathematics (20 MCQs + 5 numerical each). 300 marks, 180 minutes.', 'Marking: +4 correct, −1 wrong, 0 if left blank.', 'This follows recent JEE Main Paper 1 papers; it is not the official 2027 pattern.'], actions: [{ label: 'About this site', route: '/about' }] };
     case 'newbie':
       return {
         lines: student
-          ? ['You\'re signed in. Next steps:', '1. Buy a plan (₹100 for 5 papers or ₹500 unlimited).', '2. Open Question Papers and pick a set: JEE27-001 to JEE27-100, or NEET27-001 to NEET27-100.', '3. Read the instructions and click Start. The timer starts then.']
-          : ['Welcome! Getting started takes 4 steps:', '1. Create an account (name + email).', '2. Choose a plan: ₹100 for 5 papers or ₹500 unlimited, paid by UPI.', '3. Open Question Papers and pick a set: JEE27-001 to JEE27-100, or NEET27-001 to NEET27-100.', '4. Read the instructions and click Start.'],
+          ? ['You\'re signed in. Next steps:', '1. Buy a plan (₹100 for 5 papers or ₹500 unlimited).', '2. Open Question Papers and pick a set: JEE27-001, NEET27-001, NDA27-M001 (Maths), NDA27-G001 (GAT) or CUET27-001, up to 100.', '3. Read the instructions and click Start. The timer starts then.']
+          : ['Welcome! Getting started takes 4 steps:', '1. Create an account (name + email).', '2. Choose a plan: ₹100 for 5 papers or ₹500 unlimited, paid by UPI.', '3. Open Question Papers and pick a set: JEE27-001, NEET27-001, NDA27-M001 (Maths), NDA27-G001 (GAT) or CUET27-001, up to 100.', '4. Read the instructions and click Start.'],
         actions: student ? [{ label: 'Question Papers', route: '/student/papers' }, { label: 'Plans', route: '/student/plans' }] : signIn,
       };
     case 'code': {
       const no = parsePaperNo(text);
       const series = seriesIn(text), code = codeOf(no, series);
-      if (!student) return { lines: [`Paper ${code} is one of the 100 ${SERIES[series].label} practice sets.`, 'Sign in, then open Question Papers to find it.'], actions: role === 'admin' ? [{ label: `${series.toUpperCase()} 2027 Answer`, route: `/admin/answers/${code}` }] : signIn };
-      return { lines: [`Looking up ${code} for you…`], actions: [], lookup: { type: 'code', no, ...(series === 'neet' ? { series } : {}) } };
+      if (!student) return { lines: [`Paper ${code} is one of the 100 ${SERIES[series].label} practice sets.`, 'Sign in, then open Question Papers to find it.'], actions: role === 'admin' ? [{ label: `${series === 'jee' ? 'JEE' : SERIES[series].label} 2027 Answer`, route: `/admin/answers/${code}` }] : signIn };
+      return { lines: [`Looking up ${code} for you…`], actions: [], lookup: { type: 'code', no, ...(series === 'jee' ? {} : { series }) } };
     }
     case 'find':
       if (role === 'admin') return { lines: ['As an admin, papers are under Examinations, and answers and methods under JEE 2027 Answer.'], actions: [{ label: 'Examinations', route: '/admin/exams' }, { label: 'JEE 2027 Answer', route: '/admin/answers' }] };
-      if (!student) return { lines: ['To find your test:', '1. Sign in (or create an account if you\'re new).', '2. Click “Question Papers” in the top menu.', '3. Every set has a code: JEE27-001 to JEE27-100, or NEET27-001 to NEET27-100. Tabs filter Not started / In progress / Completed.', 'Tip: type a code like “JEE27-014” here after signing in and I\'ll find it for you.'], actions: signIn };
+      if (!student) return { lines: ['To find your test:', '1. Sign in (or create an account if you\'re new).', '2. Click “Question Papers” in the top menu.', '3. Every set has a code: JEE27-001, NEET27-001, NDA27-M001 (Maths), NDA27-G001 (GAT) or CUET27-001, up to 100. Tabs filter Not started / In progress / Completed.', 'Tip: type a code like “JEE27-014” here after signing in and I\'ll find it for you.'], actions: signIn };
       return { lines: ['Let me check your papers…'], actions: [], lookup: { type: 'mine' } };
     default:
       return { lines: ['Sorry, I didn\'t quite get that. Try one of these, or type a paper code like “JEE27-014”.'], actions: quick(role) };

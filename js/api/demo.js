@@ -7,10 +7,10 @@ import { SEED_QUESTIONS, SEED_USERS, SEED_LOOKUPS } from './demo-seed.js';
 import { scoreAttempt, gradeResponse, rankResults, percentage, SUBJECTS, ALL_SUBJECTS } from '../lib/scoring.js';
 import { DEMO_SALT } from '../lib/papers.js';
 import { paperByCode } from '../lib/paper-sets.js';
-import { SERIES, codeIn, seriesOf, setName, setDescription, setInstructions } from '../lib/series.js';
+import { SERIES, codeIn, seriesOf, setName, setDescription, setInstructions, compensatoryMinutes } from '../lib/series.js';
 import { validateStudyProfile, hasStudyInput, STUDY_FIELDS, STUDY_ERRORS } from '../lib/study-profile.js';
 
-const DB_KEY = 'jee2027-demo-db-v5';
+const DB_KEY = 'jee2027-demo-db-v6';
 const PLANS = [
   { code: 'PACK5', name: '5 Question Papers', price_paise: 10000, paper_credits: 5, is_active: true, sort_order: 1 },
   { code: 'UNLIMITED', name: 'Unlimited Question Papers', price_paise: 50000, paper_credits: null, is_active: true, sort_order: 2 },
@@ -53,12 +53,12 @@ function seed() {
       exam_questions.push({ exam_id: exam.id, question_id: q.id, subject: s, section: q.qtype === 'mcq' ? 'A' : 'B', position: q.qtype === 'mcq' ? ++a : ++b });
     }
   }
-  // 100 JEE and 100 NEET paid paper sets. Their questions are generated when first needed,
+  // 100 paid paper sets of each series (JEE, NEET, NDA Maths, NDA GAT and CUET). Their questions are generated when first needed,
   // which keeps the browser's storage small.
   const sets = Object.values(SERIES).flatMap((s) => Array.from({ length: s.count }, (_, i) => codeIn(s, i + 1)).map((code) => ({
     id: uid(), name: setName(s, code), paper_code: code,
     description: setDescription(s), instructions: setInstructions(s),
-    duration_minutes: s.minutes, compensatory_minutes: 240, start_at: exam.start_at, end_at: new Date(Date.now() + 400 * day).toISOString(),
+    duration_minutes: s.minutes, compensatory_minutes: compensatoryMinutes(s), start_at: exam.start_at, end_at: new Date(Date.now() + 400 * day).toISOString(),
     is_published: true, results_published: true, show_solutions: true, assign_all: false, is_paid: true,
     mcq_per_subject: s.mcq, numerical_per_subject: s.numerical, created_by: admin.id, created_at: t, updated_at: t,
   })));
@@ -112,7 +112,7 @@ export function createDemoApi() {
         created_at: nowIso(), updated_at: nowIso(), subject: q.subject, chapter: q.chapter, topic: q.topic,
         difficulty: q.difficulty, qtype: q.qtype, content: q.content, options: q.options, correct_option: q.correct_option,
         correct_numeric: q.correct_numeric, tolerance: q.tolerance, solution: q.solution,
-        marks_correct: 4, marks_incorrect: -1, paper_code: e.paper_code };
+        marks_correct: q.marks_correct ?? 4, marks_incorrect: q.marks_incorrect ?? -1, paper_code: e.paper_code };
       db.questions.push(row);
       db.exam_questions.push({ exam_id: e.id, question_id: row.id, subject: q.subject, section: q.section, position: q.position });
     }

@@ -12,7 +12,7 @@ function layout(root, card) {
       h('h1', {}, 'Practise JEE Main 2027 the way the ', h('u', {}, 'real exam'), ' runs.'),
       h('ul', {},
         h('li', {}, 'JEE Main: 75 questions · 300 marks · 180 minutes, one combined timer'),
-        h('li', {}, '100 JEE Main and 100 NEET full-length sets with answers and methods'),
+        h('li', {}, '100 sets each for JEE Main, NEET and NDA, and 100 CUET papers, with answers and methods'),
         h('li', {}, 'Answers auto-save — leave and resume at the same question'),
         h('li', {}, 'Question palette: answered, not answered, marked for review'),
         h('li', {}, 'Instant summary after submission, detailed results and rank')),

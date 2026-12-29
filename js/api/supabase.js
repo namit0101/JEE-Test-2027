@@ -190,8 +190,8 @@ export function createSupabaseApi(config) {
        * Generate sets [from..to] with the admin's secret paper key and store them:
        * questions (tagged with paper_code) + one paid exam per set. Skips sets already imported.
        */
-      async importPaperSets({ series = 'jee', salt, from, to, publish, durationMinutes = 180, onProgress }) {
-        const [{ paperByCode }, { SERIES, codeIn, setName, setDescription, setInstructions }] = await Promise.all([import('../lib/paper-sets.js'), import('../lib/series.js')]);
+      async importPaperSets({ series = 'jee', salt, from, to, publish, onProgress }) {
+        const [{ paperByCode }, { SERIES, codeIn, setName, setDescription, setInstructions, compensatoryMinutes }] = await Promise.all([import('../lib/paper-sets.js'), import('../lib/series.js')]);
         const s = SERIES[series];
         const { data: { user } } = await sb.auth.getUser();
         const existing = new Set(await this.importedPaperCodes());
@@ -203,14 +203,14 @@ export function createSupabaseApi(config) {
           const qRows = paper.questions.map((q) => ({
             subject: q.subject, chapter: q.chapter, topic: q.topic, difficulty: q.difficulty, qtype: q.qtype,
             content: q.content, options: q.options, correct_option: q.correct_option, correct_numeric: q.correct_numeric,
-            tolerance: q.tolerance, solution: q.solution, marks_correct: 4, marks_incorrect: -1, is_active: true,
+            tolerance: q.tolerance, solution: q.solution, marks_correct: q.marks_correct ?? 4, marks_incorrect: q.marks_incorrect ?? -1, is_active: true,
             paper_code: code, created_by: user.id,
           }));
           const inserted = unwrap(await sb.from('questions').insert(qRows).select('id'));
           const start = new Date(); start.setHours(0, 0, 0, 0);
           const exam = unwrap(await sb.from('exams').insert({
             name: setName(s, code), paper_code: code, description: setDescription(s),
-            instructions: s.id === 'jee' ? DEFAULT_INSTRUCTIONS : setInstructions(s), duration_minutes: durationMinutes, compensatory_minutes: 240,
+            instructions: s.id === 'jee' ? DEFAULT_INSTRUCTIONS : setInstructions(s), duration_minutes: s.minutes, compensatory_minutes: compensatoryMinutes(s),
             start_at: start.toISOString(), end_at: new Date(start.getTime() + 400 * 86400000).toISOString(),
             is_published: !!publish, is_paid: true, results_published: true, show_solutions: true,
             mcq_per_subject: s.mcq, numerical_per_subject: s.numerical, created_by: user.id,
