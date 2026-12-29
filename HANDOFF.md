@@ -5,7 +5,7 @@ Read in this order: `CLAUDE.md` → this file → `docs/ROADMAP.md` → `docs/SE
 
 ## Status (2026-12-29)
 The JEE portal, Science app Phase 1 (registration), Phase 2 (CBSE chapters and notes), Phase 3 (Boards section, videos, chapter tests, Tests section) and Phase 4 (new home page, 100 NEET sets, full notes) and Phase 5 (NDA and CUET sections) are built and tested in demo mode in a real browser. Tests at `/tests/` pass 126/126.
-Phase 1 is on GitHub `main` (`cc4192e`). Phases 2, 3 and 4 and the stronger paper key were merged to `main` and pushed on 2026-12-29, with Amit's OK. Phase 5 is committed on the branch `claude/silly-austin-9bad54` only: **not merged to `main` and not pushed**. Ask Amit first.
+Phase 1 is on GitHub `main` (`cc4192e`). Phases 2, 3 and 4 and the stronger paper key were merged to `main` and pushed on 2026-12-29, with Amit's OK. Phase 5 was merged to `main` and pushed on 2026-12-29, with Amit's OK. Ask Amit before the next push.
 Next: a teacher checks the notes, chapter tests and the NEET, NDA and CUET questions, and **Phase 1, go live** in `docs/ROADMAP.md`.
 
 ## Environment

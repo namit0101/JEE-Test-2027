@@ -25,7 +25,7 @@ Status key: ✅ done · 🟡 in progress / partly verified · ⬜ not started
 | Tests at `/tests/` | ✅ | 126/126 passing in a real browser on 2026-12-29 (demo backend) |
 | `start.bat` / `update.bat` / `backup.bat` | ✅ | |
 | Public About page (by a student, for students), Contact us, help guide chatbot | ✅ | Demo-tested. Owner details in `js/lib/site-info.js` |
-| Git and GitHub (`namit0101/JEE-Test-2027`, branch `main`) | ✅ | Phases 1 to 4 pushed 2026-12-29; Phase 5 (NDA, CUET) waits for Amit's OK; see `git log` |
+| Git and GitHub (`namit0101/JEE-Test-2027`, branch `main`) | ✅ | Phases 1 to 5 pushed 2026-12-29; see `git log` |
 
 ## Science app (Board Study + Competitive Exams), from the master plan of 2026-12-28
 
@@ -37,7 +37,7 @@ Amit chose CBSE first, English first (Hindi next). Phases follow the master plan
 | S2 | CBSE Classes 10, 11, 12 in English: subjects, chapter lists, marks, chapter pages with notes and formulas | 🟡 | Built 2026-12-29 from the official CBSE 2026-27 PDFs, 85/85 tests. Pushed to `main`. Notes are AI drafts and need a teacher's check |
 | S3 | Boards section (Class 10 and 12), NCERT video links, a 5-question test per chapter, Tests section with exam categories and test cards | 🟡 | Built 2026-12-29, 99/99 tests. Pushed to `main`. Questions are AI drafts and need a teacher's check. No Class 11 tests yet |
 | S4 | New home page, 100 NEET paper sets, full notes for all 134 chapters | 🟡 | Built 2026-12-29, 111/111 tests. Pushed to `main`. Needs migration 000004, and a teacher's check of the notes and NEET questions |
-| S5 | NDA section (100 sets of two papers), Other Competitive Exams with CUET (100 papers, 6 subjects), syllabus pages | 🟡 | Built 2026-12-29, 126/126 tests. Not pushed. Needs migration 000005 and a teacher's check |
+| S5 | NDA section (100 sets of two papers), Other Competitive Exams with CUET (100 papers, 6 subjects), syllabus pages | 🟡 | Built 2026-12-29, 126/126 tests. Pushed to `main`. Needs migration 000005 and a teacher's check |
 | S6–S11 | Hindi notes, other boards, question types, photo answers + AI marking, review, 3D, analytics, admin content, JEE Advanced | ⬜ | See the master plan |
 
 Open questions: who will check the notes (a teacher for each subject); parent consent wording for students under 18; what class a JEE repeater (Class 12 passed) should pick; which CUET subjects to add next.
