@@ -374,3 +374,22 @@ main.page > *:nth-child(2) { animation-delay: .04s; } main.page > *:nth-child(3)
 }
 @media print { .gb-root { display: none !important; } }
 body.cbt-mode .gb-root { display: none !important; }
+
+/* ---------- Phase 1: language screen, study details, student home ---------- */
+.lang-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: linear-gradient(160deg, var(--navy), var(--blue-dark)); }
+.lang-card { width: 100%; max-width: 460px; text-align: center; }
+.lang-logo { height: 46px; margin-bottom: 10px; }
+.lang-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 18px; }
+.lang-btn { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 18px 10px; border: 2px solid var(--border); border-radius: 10px; background: var(--white); cursor: pointer; font: inherit; color: var(--ink); }
+.lang-btn b { font-size: 1.3rem; }
+.lang-btn small { color: var(--grey); }
+.lang-btn.selected { border-color: var(--blue); background: var(--blue-soft); }
+.lang-switch { text-align: right; font-size: .85rem; margin-bottom: 6px; }
+fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px 4px; margin: 0 0 14px; }
+legend { font-weight: 700; color: var(--ink); padding: 0 6px; }
+.grid.tight { gap: 0 14px; }
+.study-card { max-width: 720px; }
+/* Notices use dark grey with white text (no red). */
+.note-dark, .sample-note { background: #333; color: #fff; padding: 8px 12px; border-radius: var(--radius); font-size: .88rem; }
+.sample-note { background: #4a4a4a; }
+.hub-card .kv { margin-bottom: 10px; }

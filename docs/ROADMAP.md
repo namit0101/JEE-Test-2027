@@ -1,6 +1,6 @@
 # Roadmap — JEE Main 2027 Examination Portal (DTC)
 
-Last updated: 2026-12-27. Keep this file current. The `update-memory` skill (`.claude/skills/update-memory/SKILL.md`) refreshes it at the end of every chat.
+Last updated: 2026-12-29. Keep this file current. The `update-memory` skill (`.claude/skills/update-memory/SKILL.md`) refreshes it at the end of every chat.
 
 Status key: ✅ done · 🟡 in progress / partly verified · ⬜ not started
 
@@ -22,15 +22,27 @@ Status key: ✅ done · 🟡 in progress / partly verified · ⬜ not started
 | Razorpay (optional) | ✅ | Code written, but switched off (`RAZORPAY_ENABLED: false`) |
 | Admin: dashboard charts, questions, exams, students, results, answers, payments, audit log | ✅ | |
 | Security: row-level security on every table, server functions only, no service key in the frontend, CSV-injection-safe export | ✅ | See `docs/SECURITY.md` |
-| Tests at `/tests/` | ✅ | 49/49 passing (demo backend) |
+| Tests at `/tests/` | ✅ | 71/71 passing in a real browser on 2026-12-29 (demo backend) |
 | `start.bat` / `update.bat` / `backup.bat` | ✅ | |
 | Public About page (by a student, for students), Contact us, help guide chatbot | ✅ | Demo-tested. Owner details in `js/lib/site-info.js` |
 | Git and GitHub (`namit0101/JEE-Test-2027`, branch `main`) | ✅ | Latest pushed commit is 5d78b27 |
 
+## Science app (Board Study + Competitive Exams), from the master plan of 2026-12-28
+
+Amit chose CBSE first, English first (Hindi next). Phases follow the master plan.
+
+| Phase | Item | Status | Notes |
+|---|---|---|---|
+| S1 | Language screen, registration with state / board / class / subjects / medium / year, section picker, Study details page | 🟡 | Installed 2026-12-29, 71/71 tests in a real browser (demo mode). Pushed to `main`. Needs migration 000003 run on Supabase |
+| S2 | CBSE syllabus database (from official CBSE curriculum only) and dashboard | ⬜ | |
+| S3–S10 | Chapters, question types, photo answers + AI marking, review, 3D, analytics, admin content, JEE Advanced / NEET | ⬜ | See the master plan |
+
+Open questions: parent consent wording for students under 18; what class a JEE repeater (Class 12 passed) should pick; NDA or not.
+
 ## Phase 1 — Go live (⬜ next; needs Amit's accounts)
 
 1. ⬜ **Check the UPI QR with a real phone.** Scan it in GPay or PhonePe, check the name and ₹100, then cancel.
-2. ⬜ **Create the Supabase project.** Run `supabase/migrations/20261227000001_schema.sql`, then `…000002_upi_payments.sql`, in that order.
+2. ⬜ **Create the Supabase project.** Run `supabase/migrations/20261227000001_schema.sql`, then `…000002_upi_payments.sql`, then `20261228000003_study_profile.sql`, in that order.
 3. ⬜ Deploy the Edge Functions `admin-users` and `payments`, and set their secrets (the service key stays only in Supabase).
 4. ⬜ Fill in `js/config.js` with `SUPABASE_URL` and the **anon** key only. Create the first admin (README §3.3).
 5. ⬜ Load the 100 paper sets into the real database (README §3.7). Set a secret paper key.

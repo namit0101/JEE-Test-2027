@@ -3,11 +3,12 @@
 // answer keys hidden until publication) so the app can be tried and tested
 // before a Supabase project exists. It is NOT secure: anyone with the browser
 // can read localStorage. Production must use the Supabase backend.
-import { SEED_QUESTIONS, SEED_USERS } from './demo-seed.js';
+import { SEED_QUESTIONS, SEED_USERS, SEED_LOOKUPS } from './demo-seed.js';
 import { scoreAttempt, gradeResponse, rankResults, percentage, SUBJECTS } from '../lib/scoring.js';
 import { generatePaper, paperCode, setNoFromCode, SET_COUNT, DEMO_SALT } from '../lib/papers.js';
+import { validateStudyProfile, hasStudyInput, STUDY_FIELDS, STUDY_ERRORS } from '../lib/study-profile.js';
 
-const DB_KEY = 'jee2027-demo-db-v3';
+const DB_KEY = 'jee2027-demo-db-v4';
 const PLANS = [
   { code: 'PACK5', name: '5 Question Papers', price_paise: 10000, paper_credits: 5, is_active: true, sort_order: 1 },
   { code: 'UNLIMITED', name: 'Unlimited Question Papers', price_paise: 50000, paper_credits: null, is_active: true, sort_order: 2 },
@@ -19,12 +20,15 @@ const clone = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
 const fail = (msg) => { throw new Error(msg); };
 const delay = (v) => new Promise((r) => setTimeout(() => r(clone(v)), 60));
 const SUBJECT_ORDER = (s) => SUBJECTS.indexOf(s);
+// Study details on a profile that has none yet (old JEE-only students).
+const EMPTY_STUDY = { preferred_language: 'en', country_code: 'IN', state_code: null, board_code: null, class_level: null,
+  subject_combo: null, study_medium: null, academic_year: null, study_profile_updated_at: null };
 
 function seed() {
   const t = nowIso();
   const users = SEED_USERS.map((u) => ({
     id: uid(), phone: null, date_of_birth: null, compensatory_time: false, is_disabled: false,
-    credits: 0, unlimited: false, created_at: t, ...u,
+    credits: 0, unlimited: false, created_at: t, ...EMPTY_STUDY, ...u,
   }));
   const admin = users.find((u) => u.role === 'admin');
   const questions = SEED_QUESTIONS.map((q) => ({
@@ -58,7 +62,7 @@ function seed() {
   }));
   return {
     users, questions, exams: [exam, ...sets], exam_questions, assignments: [], attempts: [], responses: [], audit: [],
-    plans: PLANS, payments: [], unlocks: [], seq: users.length,
+    plans: PLANS, payments: [], unlocks: [], seq: users.length, lookups: clone(SEED_LOOKUPS),
   };
 }
 
@@ -165,18 +169,27 @@ export function createDemoApi() {
         listeners.forEach((cb) => cb('SIGNED_IN'));
         return delay(publicProfile(u));
       },
-      async register({ email, password, full_name, phone }) {
+      async register({ email, password, full_name, phone, ...study }) {
         email = String(email || '').trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Enter a valid email address');
         if (!password || password.length < 8) fail('Password must be at least 8 characters');
         if (!String(full_name || '').trim()) fail('Enter your full name');
         if (db.users.some((u) => u.email === email)) fail('An account with this email already exists');
+        // Study details are optional as a group (JEE-only sign-ups have none), but if any are given they must all be valid.
+        const lang = study.preferred_language || 'en';
+        if (!['en', 'hi'].includes(lang)) fail(STUDY_ERRORS.lang);
+        let clean = null;
+        if (hasStudyInput(study)) {
+          const v = validateStudyProfile(study, db.lookups);
+          if (!v.ok) fail(v.message);
+          clean = { ...v.value, study_profile_updated_at: nowIso() };
+        }
         db.seq = (db.seq || 0) + 1;
         const row = { id: uid(), email, password, role: 'student', full_name: full_name.trim(), phone: phone || null,
           student_code: `JEE27-S${String(db.seq).padStart(5, '0')}`, date_of_birth: null, compensatory_time: false,
-          is_disabled: false, credits: 0, unlimited: false, created_at: nowIso() };
+          is_disabled: false, credits: 0, unlimited: false, created_at: nowIso(), ...EMPTY_STUDY, preferred_language: lang, ...(clean || {}) };
         db.users.push(row);
-        db.audit.unshift({ id: db.audit.length + 1, actor_id: row.id, actor_email: email, action: 'register', entity: 'student_account', entity_id: row.id, details: { email }, created_at: nowIso() });
+        db.audit.unshift({ id: db.audit.length + 1, actor_id: row.id, actor_email: email, action: 'register', entity: 'student_account', entity_id: row.id, details: { email, board_code: row.board_code, class_level: row.class_level }, created_at: nowIso() });
         save();
         return { needsConfirmation: false };
       },
@@ -188,6 +201,15 @@ export function createDemoApi() {
     },
 
     serverTime: async () => nowIso(),
+
+    // Public lists for the registration form (states, boards, years, subject groups). Active rows only.
+    lookups: {
+      async academic() {
+        const act = (rows) => clone((rows || []).filter((r) => r.is_active !== false).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
+        const L = db.lookups || {};
+        return delay({ states: act(L.states), education_boards: act(L.education_boards), academic_years: act(L.academic_years), subject_combinations: act(L.subject_combinations) });
+      },
+    },
     resolveImage: async (ref) => ref,
 
     admin: {
@@ -416,6 +438,23 @@ export function createDemoApi() {
     },
 
     student: {
+      /** Saves the signed-in student's study details (same rules as public.update_my_study_profile). */
+      async updateStudyProfile(input) {
+        const u = requireUser();
+        const v = validateStudyProfile({ preferred_language: u.preferred_language, ...input }, db.lookups);
+        if (!v.ok) fail(v.message);
+        Object.assign(u, v.value, { study_profile_updated_at: nowIso() });
+        audit('update_study_profile', 'profiles', u.id, Object.fromEntries(STUDY_FIELDS.map((f) => [f, u[f]])));
+        save();
+        return delay(publicProfile(u));
+      },
+      /** Saves only the app language (same rules as public.set_my_language). */
+      async setLanguage(lang) {
+        const u = requireUser();
+        if (!['en', 'hi'].includes(lang)) fail(STUDY_ERRORS.lang);
+        u.preferred_language = lang; save();
+        return delay(publicProfile(u));
+      },
       async myExams() {
         const u = requireUser();
         return delay(db.exams.filter((e) => canTake(u, e)).map((e) => {

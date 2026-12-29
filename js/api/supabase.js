@@ -49,10 +49,12 @@ export function createSupabaseApi(config) {
       signOut: () => sb.auth.signOut(),
       currentProfile: profile,
       onChange(cb) { sb.auth.onAuthStateChange((event) => cb(event)); },
-      async register({ email, password, full_name, phone }) {
+      async register({ email, password, full_name, phone, ...study }) {
+        // Study details travel as sign-up metadata. The database trigger checks them again
+        // (public._clean_study_profile) and keeps them only if they are valid.
         const { data, error } = await sb.auth.signUp({
           email, password,
-          options: { data: { full_name, phone }, emailRedirectTo: location.origin + location.pathname },
+          options: { data: { full_name, phone, ...study }, emailRedirectTo: location.origin + location.pathname },
         });
         if (error) throw error;
         // With "Confirm email" on (recommended), there is no session until the student clicks the email link.
@@ -65,6 +67,16 @@ export function createSupabaseApi(config) {
     },
 
     serverTime: () => rpc('server_time'),
+
+    // Public lists for the registration form. Row-level security returns active rows only.
+    lookups: {
+      async academic() {
+        const get = async (table) => unwrap(await sb.from(table).select('*').eq('is_active', true).order('sort_order'));
+        const [states, education_boards, academic_years, subject_combinations] = await Promise.all(
+          ['states', 'education_boards', 'academic_years', 'subject_combinations'].map(get));
+        return { states, education_boards, academic_years, subject_combinations };
+      },
+    },
 
     async resolveImage(ref) {
       if (!ref) return null;
@@ -219,6 +231,8 @@ export function createSupabaseApi(config) {
 
     // ---------------- Student ----------------
     student: {
+      updateStudyProfile: (input) => rpc('update_my_study_profile', { p: input }),
+      setLanguage: (lang) => rpc('set_my_language', { p_lang: lang }),
       myExams: () => rpc('my_exams'),
       startExam: (examId) => rpc('start_exam', { p_exam: examId }),
       getPaper: (attemptId) => rpc('get_attempt_paper', { p_attempt: attemptId }),

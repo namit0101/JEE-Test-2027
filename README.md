@@ -80,7 +80,7 @@ Your own demo data is backed up before the tests run and restored afterwards.
 
 ### 3.1 Create the project
 1. Create a project at https://supabase.com.
-2. In **SQL Editor**, run `supabase/migrations/20261227000001_schema.sql`, then `supabase/migrations/20261227000002_upi_payments.sql` (in that order).
+2. In **SQL Editor**, run `supabase/migrations/20261227000001_schema.sql`, then `supabase/migrations/20261227000002_upi_payments.sql`, then `supabase/migrations/20261228000003_study_profile.sql` (in that order). 000003 adds the language and study details (Phase 1 of the science app). It only adds tables and columns, and it is safe to run again.
    With the Supabase CLI you can instead run `supabase link` and then `supabase db push`.
 3. **Authentication → URL configuration**: set the Site URL to your live address (for example `https://your-app.vercel.app`). Add `https://your-app.vercel.app/#/reset-password` to the redirect URLs.
 4. **Authentication → Providers → Email**: keep "Confirm email" on for real use.

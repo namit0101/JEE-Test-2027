@@ -2,6 +2,8 @@
 import { api, IS_DEMO } from './api/index.js';
 import { h, mount, toast, errorText, loading, confirmDialog } from './lib/dom.js';
 import { initGuide, setGuideVisible, resetGuide } from './lib/guide-bot.js';
+import { t, setLang, storedLang } from './lib/i18n.js';
+import { AFTER_LANG_KEY } from './views/language.js';
 
 const app = document.getElementById('app');
 let profile = null;
@@ -11,6 +13,7 @@ let renderToken = 0;
 // Route table: [pattern, loader, { role, bare }]. `bare` = no header (exam screen, auth pages).
 const routes = [
   // Public pages: anyone can open them, signed in or not.
+  ['/language', () => import('./views/language.js').then((m) => m.default), { public: true, bare: true }],
   ['/about', () => import('./views/public.js').then((m) => m.overview), { public: true }],
   ['/contact', () => import('./views/public.js').then((m) => m.contact), { public: true }],
   ['/login', () => import('./views/auth.js').then((m) => m.login), { bare: true }],
@@ -30,6 +33,8 @@ const routes = [
   ['/admin/payments', () => import('./views/admin/payments.js').then((m) => m.default), { role: 'admin' }],
   ['/admin/audit', () => import('./views/admin/audit.js').then((m) => m.default), { role: 'admin' }],
 
+  ['/home', () => import('./views/student/hub.js').then((m) => m.default), { role: 'student' }],
+  ['/student/study', () => import('./views/student/hub.js').then((m) => m.studyDetails), { role: 'student' }],
   ['/student', () => import('./views/student/home.js').then((m) => m.default), { role: 'student' }],
   ['/student/papers', () => import('./views/student/home.js').then((m) => m.papers), { role: 'student' }],
   ['/student/plans', () => import('./views/student/plans.js').then((m) => m.default), { role: 'student' }],
@@ -46,8 +51,9 @@ const ADMIN_NAV = [
   ['/admin/students', 'Students'], ['/admin/results', 'Results'], ['/admin/answers', 'JEE 2027 Answer', 'nav-answer'],
   ['/admin/payments', 'Payments & Plans'], ['/admin/audit', 'Audit Log'],
 ];
-const STUDENT_NAV = [
-  ['/student', 'Dashboard'], ['/student/papers', 'Question Papers'], ['/student/plans', 'Plans'],
+// Labels are read when the header is drawn, so they follow the chosen language.
+const STUDENT_NAV = () => [
+  ['/home', t('nav.home')], ['/student', 'JEE Main'], ['/student/papers', 'Question Papers'], ['/student/plans', 'Plans'],
   ['/student/history', 'History'], ['/student/profile', 'Profile'], ['/contact', 'Contact'],
 ];
 
@@ -62,7 +68,7 @@ function match(path) {
 }
 
 export function navigate(path) { if (location.hash !== '#' + path) location.hash = path; else render(); }
-const home = () => (profile?.role === 'admin' ? '/admin' : '/student');
+const home = () => (profile?.role === 'admin' ? '/admin' : '/home');
 
 async function render() {
   const token = ++renderToken;
@@ -72,6 +78,13 @@ async function render() {
   const path = location.hash.replace(/^#/, '') || '/';
   // Supabase recovery links land with type=recovery in the hash.
   if (/type=recovery/.test(location.hash)) { navigate('/reset-password'); return; }
+
+  // First visit on this device: ask for English or Hindi before anything else
+  // (not during an exam, and not for a signed-in user, whose profile already holds a language).
+  if (!storedLang() && !profile && path !== '/language') {
+    try { sessionStorage.setItem(AFTER_LANG_KEY, path); } catch { /* ignore */ }
+    navigate('/language'); return;
+  }
 
   const route = match(path);
   if (!route) { navigate(profile ? home() : '/about'); return; }
@@ -109,7 +122,7 @@ async function render() {
 
 function shell(path) {
   if (!profile) return publicShell(path);
-  const nav = profile.role === 'admin' ? ADMIN_NAV : STUDENT_NAV;
+  const nav = profile.role === 'admin' ? ADMIN_NAV : STUDENT_NAV();
   const navEl = h('nav', { class: 'nav', 'aria-label': 'Main' },
     nav.map(([href, label, cls]) => h('a', {
       href: '#' + href,
@@ -163,6 +176,8 @@ async function signOut() {
 
 async function refreshProfile() {
   profile = await api.auth.currentProfile();
+  // A signed-in student on a new device gets the language saved on their profile.
+  if (profile?.preferred_language && !storedLang()) setLang(profile.preferred_language);
   if (profile?.is_disabled) { await api.auth.signOut(); profile = null; toast('This account has been disabled.', 'error'); }
   return profile;
 }
@@ -181,5 +196,6 @@ try {
   console.warn('Session check failed', e);
   profile = null;
 }
+if (storedLang()) setLang(storedLang());  // sets <html lang>
 initGuide(() => ({ profile, navigate }));
 render();

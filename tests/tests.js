@@ -6,6 +6,9 @@ import { toCSV } from '../js/lib/csv.js';
 import { generatePaper, paperCode, setNoFromCode, SET_COUNT, DEMO_SALT, TEMPLATES, fmt } from '../js/lib/papers.js';
 import { parsePaperNo, intentOf, reply, describeMine, codeOf } from '../js/lib/guide-bot.js';
 import { OWNER, mailLink, telLink } from '../js/lib/site-info.js';
+import { TEXT, LANGS, t, setLang, storedLang, getLang, nameOf } from '../js/lib/i18n.js';
+import { validateStudyProfile, boardsForState, combosForClass, isStudyProfileComplete, hasStudyInput, STUDY_ERRORS } from '../js/lib/study-profile.js';
+import { SEED_LOOKUPS } from '../js/api/demo-seed.js';
 
 const out = document.getElementById('out');
 const results = { pass: 0, fail: 0, failures: [] };
@@ -230,7 +233,7 @@ suite(`Question paper sets (${SET_COUNT} sets × 75 questions)`, (test) => {
 });
 
 suite('Demo backend: full student journey (register → pay → exam → resume → submit → summary → result)', async (test) => {
-  const DB_KEY = 'jee2027-demo-db-v3';
+  const DB_KEY = 'jee2027-demo-db-v4';
   const backupDb = localStorage.getItem(DB_KEY);
   const backupSession = sessionStorage.getItem('jee2027-demo-session');
   localStorage.removeItem(DB_KEY);
@@ -478,6 +481,286 @@ suite('Help guide chatbot', (test) => {
     assert(one.actions.length === 1, 'one action for JEE27-001');
     await api.auth.signOut();
     if (prevSession) sessionStorage.setItem('jee2027-demo-session', prevSession);
+  });
+});
+
+// =====================================================================
+// Phase 1: language choice and study details (board, class, subjects ...)
+// =====================================================================
+const L = SEED_LOOKUPS;
+const GOOD = { preferred_language: 'en', country_code: 'IN', state_code: 'UP', board_code: 'CBSE', class_level: 12, subject_combo: 'PCM', study_medium: 'en', academic_year: '2026-27' };
+const waitFor = async (cond, ms = 3000) => { const t0 = Date.now(); while (!cond()) { if (Date.now() - t0 > ms) throw new AssertionError('timed out waiting'); await new Promise((r) => setTimeout(r, 20)); } };
+const pick = (sel, value) => { sel.value = String(value); sel.dispatchEvent(new Event('change', { bubbles: true })); };
+const optionValues = (sel) => [...sel.options].map((o) => o.value).filter(Boolean);
+const LANG_KEY = 'app-lang';
+
+suite('Phase 1: English / Hindi text', (test) => {
+  test('every text key exists in both languages and none is empty', () => {
+    eq(LANGS, ['en', 'hi']);
+    const en = Object.keys(TEXT.en).sort(), hi = Object.keys(TEXT.hi).sort();
+    eq(hi, en, 'same keys');
+    for (const l of LANGS) for (const k of en) assert(String(TEXT[l][k]).trim().length > 0, `${l}:${k} empty`);
+    for (const k of en) if (k.startsWith('err.') || k.startsWith('hub.') || k.startsWith('reg.')) {
+      // Hindi text must really be Hindi (Devanagari letters), not a copy of the English.
+      if (!['lang.change'].includes(k)) assert(/[\u0900-\u097F]/.test(TEXT.hi[k]), `hi:${k} is not in Hindi`);
+    }
+  });
+  test('every study-rule error has English and Hindi text', () => {
+    for (const code of Object.keys(STUDY_ERRORS)) { assert(TEXT.en[`err.${code}`], code); assert(TEXT.hi[`err.${code}`], code); eq(TEXT.en[`err.${code}`], STUDY_ERRORS[code], `same words as the database for ${code}`); }
+  });
+  test('t() fills {values}, falls back to English, then to the key', () => {
+    eq(t('hub.hello', { name: 'Asha' }, 'en'), 'Hello, Asha');
+    eq(t('hub.hello', { name: 'Asha' }, 'hi'), 'नमस्ते, Asha');
+    eq(t('hub.hello', { name: 'Asha' }, 'fr'), 'Hello, Asha');
+    eq(t('no.such.key', {}, 'hi'), 'no.such.key');
+  });
+  test('setLang saves the choice on this device and sets <html lang>; unknown codes become English', () => {
+    const before = localStorage.getItem(LANG_KEY);
+    try {
+      localStorage.removeItem(LANG_KEY); eq(storedLang(), null);
+      eq(setLang('hi'), 'hi'); eq(storedLang(), 'hi'); eq(document.documentElement.lang, 'hi'); eq(getLang(), 'hi');
+      eq(setLang('xx'), 'en'); eq(storedLang(), 'en');
+    } finally { if (before) setLang(before); else { localStorage.removeItem(LANG_KEY); setLang('en'); localStorage.removeItem(LANG_KEY); } }
+  });
+  test('nameOf picks the Hindi name only for Hindi', () => {
+    const cbse = L.education_boards.find((b) => b.code === 'CBSE');
+    eq(nameOf(cbse, 'en'), cbse.name_en); eq(nameOf(cbse, 'hi'), cbse.name_hi); eq(nameOf(null, 'hi'), '');
+  });
+});
+
+suite('Phase 1: study details rules', (test) => {
+  test('lookup lists are clean: unique codes, Hindi names, CBSE is the only pilot board, one current year', () => {
+    for (const [name, list] of Object.entries(L)) {
+      const codes = list.map((x) => x.code);
+      eq(new Set(codes).size, codes.length, `${name} codes unique`);
+    }
+    eq(L.states.length, 36, '28 states + 8 union territories');
+    for (const r of [...L.states, ...L.education_boards, ...L.subject_combinations]) assert(/[\u0900-\u097F]/.test(r.name_hi) || /^[A-Z/ ()]+$/.test(r.name_hi), `${r.code} Hindi name`);
+    for (const b of L.education_boards) if (b.state_code) assert(L.states.some((s) => s.code === b.state_code), `${b.code} state exists`);
+    eq(L.education_boards.filter((b) => b.content_status === 'pilot').map((b) => b.code), ['CBSE']);
+    eq(L.academic_years.filter((y) => y.is_current).length, 1);
+    for (const c of L.subject_combinations) assert(c.subjects.length && c.class_levels.length, c.code);
+  });
+  test('a full CBSE Class 12 PCM profile passes and comes back clean', () => {
+    const r = validateStudyProfile({ ...GOOD, class_level: '12', state_code: ' UP ' }, L);
+    assert(r.ok, r.message); eq(r.value, { ...GOOD });
+    assert(isStudyProfileComplete(r.value)); assert(!isStudyProfileComplete({ ...r.value, board_code: null }));
+  });
+  test('subject group must fit the class (Class 10 = Science and Maths; 11/12 = PCM, PCB, PCMB)', () => {
+    eq(validateStudyProfile({ ...GOOD, class_level: 10, subject_combo: 'PCM' }, L).code, 'combo');
+    eq(validateStudyProfile({ ...GOOD, class_level: 11, subject_combo: 'SCI10' }, L).code, 'combo');
+    assert(validateStudyProfile({ ...GOOD, class_level: 10, subject_combo: 'SCI10' }, L).ok);
+    for (const c of ['PCM', 'PCB', 'PCMB']) assert(validateStudyProfile({ ...GOOD, class_level: 11, subject_combo: c }, L).ok, c);
+    eq(combosForClass(L, 10).map((c) => c.code), ['SCI10']);
+    eq(combosForClass(L, '12').map((c) => c.code), ['PCM', 'PCB', 'PCMB']);
+  });
+  test('a state board must match the state; national boards and "Other State Board" fit any state', () => {
+    eq(validateStudyProfile({ ...GOOD, board_code: 'MH_SB' }, L).code, 'board_state');
+    assert(validateStudyProfile({ ...GOOD, board_code: 'MH_SB', state_code: 'MH' }, L).ok);
+    for (const b of ['CBSE', 'CISCE', 'NIOS', 'OTHER_SB']) assert(validateStudyProfile({ ...GOOD, board_code: b, state_code: 'KL' }, L).ok, b);
+    const up = boardsForState(L, 'UP').map((b) => b.code);
+    assert(up.includes('UP_SB') && up.includes('CBSE') && up.includes('OTHER_SB') && !up.includes('MH_SB'), up.join());
+  });
+  test('each missing or wrong field gives its own error', () => {
+    const cases = [['state_code', '', 'state'], ['state_code', 'XX', 'state'], ['board_code', '', 'board'], ['board_code', 'NOPE', 'board'],
+      ['class_level', '9', 'class'], ['class_level', '', 'class'], ['subject_combo', '', 'combo'], ['study_medium', 'fr', 'medium'],
+      ['study_medium', '', 'medium'], ['academic_year', '1999-00', 'year'], ['preferred_language', 'fr', 'lang'], ['country_code', 'US', 'country']];
+    for (const [f, v, code] of cases) eq(validateStudyProfile({ ...GOOD, [f]: v }, L).code, code, `${f}=${v}`);
+    assert(!validateStudyProfile({}, L).ok);
+  });
+  test('an inactive board or year is refused', () => {
+    const L2 = { ...L, education_boards: L.education_boards.map((b) => (b.code === 'CBSE' ? { ...b, is_active: false } : b)) };
+    eq(validateStudyProfile(GOOD, L2).code, 'board');
+    const L3 = { ...L, academic_years: L.academic_years.map((y) => ({ ...y, is_active: false })) };
+    eq(validateStudyProfile(GOOD, L3).code, 'year');
+  });
+  test('hasStudyInput tells an old JEE-only sign-up apart', () => {
+    assert(!hasStudyInput({ country_code: 'IN', preferred_language: 'hi' })); assert(hasStudyInput({ board_code: 'CBSE' }));
+  });
+});
+
+suite('Phase 1: demo backend applies the same rules', async (test) => {
+  const { createDemoApi } = await import('../js/api/demo.js');
+  const api = createDemoApi();
+  const prevSession = sessionStorage.getItem('jee2027-demo-session');
+  const mail = () => `p1-${Math.random().toString(36).slice(2, 9)}@demo.local`;
+  test('lookups can be read before sign-in', async () => {
+    await api.auth.signOut();
+    const lk = await api.lookups.academic();
+    eq(lk.states.length, 36); eq(lk.education_boards[0].code, 'CBSE'); eq(lk.subject_combinations.map((c) => c.code), ['SCI10', 'PCM', 'PCB', 'PCMB']);
+  });
+  test('registration saves language and study details', async () => {
+    const email = mail();
+    await api.auth.register({ email, password: 'Secret@123', full_name: 'Phase One', ...GOOD, preferred_language: 'hi', board_code: 'UP_SB', subject_combo: 'PCB' });
+    const p = await api.auth.signIn(email, 'Secret@123');
+    eq([p.preferred_language, p.state_code, p.board_code, p.class_level, p.subject_combo, p.study_medium, p.academic_year, p.role],
+      ['hi', 'UP', 'UP_SB', 12, 'PCB', 'en', '2026-27', 'student']);
+    assert(p.study_profile_updated_at, 'time saved'); assert(!('password' in p), 'no password in profile');
+    await api.auth.signOut();
+  });
+  test('registration with a wrong subject group is refused by the backend and creates no account', async () => {
+    const email = mail();
+    await rejects(api.auth.register({ email, password: 'Secret@123', full_name: 'Bad Combo', ...GOOD, class_level: 10, subject_combo: 'PCM' }), /subject group/);
+    await rejects(api.auth.signIn(email, 'Secret@123'), /Invalid/);
+    await rejects(api.auth.register({ email, password: 'Secret@123', full_name: 'Bad Board', ...GOOD, board_code: 'MH_SB' }), /another state/);
+    await rejects(api.auth.register({ email, password: 'Secret@123', full_name: 'Bad Lang', preferred_language: 'fr' }), /English or Hindi/);
+  });
+  test('old JEE-only registration (no study details) still works; Board Study then asks for details', async () => {
+    const email = mail();
+    await api.auth.register({ email, password: 'Secret@123', full_name: 'JEE Only' });
+    const p = await api.auth.signIn(email, 'Secret@123');
+    eq([p.preferred_language, p.country_code, p.board_code, p.class_level], ['en', 'IN', null, null]);
+    assert(!isStudyProfileComplete(p));
+    const exams = await api.student.myExams();
+    assert(exams.some((e) => e.paper_code === 'JEE27-001'), 'JEE papers still listed');
+    await api.auth.signOut();
+  });
+  test('a student can change their own study details; wrong ones are refused and nothing changes', async () => {
+    await rejects(api.student.updateStudyProfile(GOOD), /Not signed in/);
+    await api.auth.signIn('student2@demo.local', 'Student@2027');
+    const before = await api.auth.currentProfile();
+    assert(!isStudyProfileComplete(before), 'student2 starts without study details');
+    await rejects(api.student.updateStudyProfile({ ...GOOD, class_level: 13 }), /Class 10, 11 or 12/);
+    eq((await api.auth.currentProfile()).class_level, null, 'unchanged after refusal');
+    const after = await api.student.updateStudyProfile({ ...GOOD, board_code: 'CISCE', class_level: 11, subject_combo: 'PCMB', role: 'admin', student_code: 'HACK', compensatory_time: false });
+    eq([after.board_code, after.class_level, after.subject_combo], ['CISCE', 11, 'PCMB']);
+    eq([after.role, after.student_code, after.compensatory_time], ['student', before.student_code, true], 'protected fields untouched');
+    await api.auth.signOut();
+  });
+  test('language can be saved on the profile; only en or hi', async () => {
+    await api.auth.signIn('student1@demo.local', 'Student@2027');
+    eq((await api.student.setLanguage('hi')).preferred_language, 'hi');
+    await rejects(api.student.setLanguage('ta'), /English or Hindi/);
+    eq((await api.student.setLanguage('en')).preferred_language, 'en');
+    const p = await api.auth.currentProfile();
+    assert(isStudyProfileComplete(p) && p.board_code === 'CBSE' && p.class_level === 12, 'demo student1 has sample CBSE Class 12 details');
+    await api.auth.signOut();
+    if (prevSession) sessionStorage.setItem('jee2027-demo-session', prevSession);
+  });
+});
+
+// Screen tests drive the real pages (language screen, registration, student home,
+// study details) with the in-browser demo backend. They are skipped when Supabase
+// is configured, so they never create accounts in the real database.
+suite('Phase 1: screens, end to end (demo mode)', async (test) => {
+  const { api, IS_DEMO } = await import('../js/api/index.js');
+  if (!IS_DEMO) {
+    out.append(Object.assign(document.createElement('div'), { className: 't', textContent: 'SKIPPED: screen tests need demo mode (Supabase is set in js/config.js).' }));
+    return;
+  }
+  const box = () => { const d = document.createElement('div'); document.body.append(d); return d; };
+  const prevLang = localStorage.getItem(LANG_KEY);
+  const prevSession = sessionStorage.getItem('jee2027-demo-session');
+  const restore = async () => {
+    await api.auth.signOut();
+    if (prevLang) setLang(prevLang); else { setLang('en'); localStorage.removeItem(LANG_KEY); }
+    if (prevSession) sessionStorage.setItem('jee2027-demo-session', prevSession);
+  };
+
+  test('language screen: choosing Hindi previews it, saves it and goes to the page the visitor wanted', async () => {
+    const { default: languageScreen, AFTER_LANG_KEY } = await import('../js/views/language.js');
+    localStorage.removeItem(LANG_KEY);
+    sessionStorage.setItem(AFTER_LANG_KEY, '/register');
+    const root = box(); let went = null;
+    await languageScreen(root, { profile: null, navigate: (p) => { went = p; } });
+    const [en, hi] = root.querySelectorAll('.lang-btn');
+    eq(en.getAttribute('aria-pressed'), 'true', 'English is the default');
+    hi.click();
+    eq(hi.getAttribute('aria-pressed'), 'true'); eq(root.querySelector('h1').textContent, 'अपनी भाषा चुनें');
+    assert(storedLang() === null, 'nothing saved before Continue');
+    root.querySelector('.btn-accent').click();
+    await waitFor(() => went);
+    eq(went, '/register'); eq(storedLang(), 'hi'); eq(document.documentElement.lang, 'hi');
+    eq(sessionStorage.getItem(AFTER_LANG_KEY), null, 'one-time redirect cleared');
+    root.remove(); await restore();
+  });
+
+  test('registration in Hindi: lists follow state and class, wrong input is stopped, and the account gets every detail', async () => {
+    const { register } = await import('../js/views/auth.js');
+    setLang('hi');
+    const root = box();
+    await register(root);
+    const form = root.querySelector('form');
+    eq(form.querySelector('h1').textContent, 'अपना विद्यार्थी खाता बनाएँ');
+    const $ = (n) => form.querySelector(`[name="${n}"]`);
+    const email = `ui-${Math.random().toString(36).slice(2, 9)}@demo.local`;
+    $('full_name').value = 'Screen Test'; $('email').value = email; $('password').value = 'Secret@123'; $('confirm').value = 'Secret@123';
+    // Board list follows the state: Maharashtra's board leaves when the state is Uttar Pradesh.
+    pick($('state_code'), 'MH'); pick($('board_code'), 'MH_SB');
+    pick($('state_code'), 'UP');
+    eq($('board_code').value, '', 'Maharashtra board cleared for Uttar Pradesh');
+    assert(!optionValues($('board_code')).includes('MH_SB') && optionValues($('board_code')).includes('UP_SB'));
+    pick($('board_code'), 'CBSE');
+    // Subject list follows the class.
+    pick($('class_level'), 10); eq(optionValues($('subject_combo')), ['SCI10']); eq($('subject_combo').value, 'SCI10', 'Class 10 group chosen for the student');
+    pick($('class_level'), 12); eq(optionValues($('subject_combo')), ['PCM', 'PCB', 'PCMB']); eq($('subject_combo').value, '', 'Class 10 group cleared');
+    eq($('study_medium').value, 'hi', 'medium starts as the chosen language'); eq($('academic_year').value, '2026-27', 'current year preselected');
+    const err = form.querySelector('.form-error');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    submitBtn.click();
+    eq(err.hidden, false); eq(err.textContent, TEXT.hi['err.combo'], 'subject group is required');
+    pick($('subject_combo'), 'PCB');
+    submitBtn.click();
+    eq(err.textContent, TEXT.hi['err.agree'], 'fair-use box is required');
+    form.querySelector('[name="agree"]').checked = true;
+    let signedIn = false; const onIn = () => { signedIn = true; };
+    document.addEventListener('app:signed-in', onIn);
+    submitBtn.click();
+    await waitFor(() => signedIn);
+    document.removeEventListener('app:signed-in', onIn);
+    const p = await api.auth.currentProfile();
+    eq([p.email, p.preferred_language, p.state_code, p.board_code, p.class_level, p.subject_combo, p.study_medium, p.academic_year],
+      [email, 'hi', 'UP', 'CBSE', 12, 'PCB', 'hi', '2026-27']);
+    root.remove(); await restore();
+  });
+
+  test('student home: CBSE student sees the two sections and the next-phase note; a student without details is asked for them', async () => {
+    const { default: hub } = await import('../js/views/student/hub.js');
+    setLang('en');
+    await api.auth.signIn('student1@demo.local', 'Student@2027');
+    let root = box();
+    await hub(root, { profile: await api.auth.currentProfile(), navigate: () => {} });
+    eq([...root.querySelectorAll('[data-section]')].map((s) => s.dataset.section), ['board', 'competitive']);
+    assert(root.querySelector('[data-test="board-note"]').textContent.includes('next phase'), 'CBSE = pilot note');
+    eq(root.querySelector('[data-test="open-jee"]').getAttribute('href'), '#/student', 'JEE Main dashboard link unchanged');
+    assert(root.textContent.includes('Class 12') && root.textContent.includes('PCM'), 'summary shows class and subjects');
+    root.remove();
+    await api.auth.signOut();
+    const email2 = `hub-${Math.random().toString(36).slice(2, 9)}@demo.local`;
+    await api.auth.register({ email: email2, password: 'Secret@123', full_name: 'No Details' });
+    await api.auth.signIn(email2, 'Secret@123');
+    root = box();
+    await hub(root, { profile: await api.auth.currentProfile(), navigate: () => {} });
+    assert(root.querySelector('[data-test="add-profile"]'), 'asks for study details');
+    assert(!root.querySelector('[data-test="board-note"]'), 'no board note yet');
+    root.remove(); await restore();
+  });
+
+  test('study details page: student adds board details and switches to Hindi; home then shows them', async () => {
+    const { studyDetails, default: hub } = await import('../js/views/student/hub.js');
+    setLang('en');
+    const email = `sd-${Math.random().toString(36).slice(2, 9)}@demo.local`;
+    await api.auth.register({ email, password: 'Secret@123', full_name: 'Study Details' });
+    await api.auth.signIn(email, 'Secret@123');
+    const root = box(); let went = null; let refreshed = 0;
+    await studyDetails(root, { profile: await api.auth.currentProfile(), refreshProfile: async () => { refreshed++; }, navigate: (p) => { went = p; } });
+    const $ = (n) => root.querySelector(`[name="${n}"]`);
+    const submitBtn = root.querySelector('button[type="submit"]');
+    submitBtn.click();
+    eq(root.querySelector('.form-error').textContent, TEXT.en['err.state'], 'empty form is stopped');
+    pick($('preferred_language'), 'hi'); pick($('state_code'), 'RJ'); pick($('board_code'), 'RJ_SB'); pick($('class_level'), 10);
+    pick($('study_medium'), 'hi');
+    submitBtn.click();
+    await waitFor(() => went);
+    eq(went, '/home'); eq(refreshed, 1); eq(storedLang(), 'hi');
+    const p = await api.auth.currentProfile();
+    eq([p.preferred_language, p.state_code, p.board_code, p.class_level, p.subject_combo, p.study_medium], ['hi', 'RJ', 'RJ_SB', 10, 'SCI10', 'hi']);
+    root.remove();
+    const home = box();
+    await hub(home, { profile: p, navigate: () => {} });
+    assert(home.querySelector('h2').textContent === 'बोर्ड की पढ़ाई', 'home in Hindi');
+    assert(home.querySelector('[data-test="board-note"]').textContent.includes('CBSE के बाद'), 'non-pilot board note');
+    home.remove(); await restore();
   });
 });
 

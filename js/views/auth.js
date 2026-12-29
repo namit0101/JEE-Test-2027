@@ -1,6 +1,9 @@
 // Login, self-registration, forgot / reset password.
 import { api, IS_DEMO } from '../api/index.js';
 import { h, mount, field, formData, toast, errorText } from '../lib/dom.js';
+import { t, getLang } from '../lib/i18n.js';
+import { validateStudyProfile } from '../lib/study-profile.js';
+import { studyFields } from './study-form.js';
 
 function layout(root, card) {
   mount(root, h('div', { class: 'auth-wrap' },
@@ -63,46 +66,54 @@ function demoBtn(form, label, email, pw) {
 }
 
 export async function register(root) {
-  const err = h('div', { class: 'form-error', hidden: true });
-  const btn = h('button', { class: 'btn btn-accent btn-block btn-lg', type: 'submit' }, 'Create account');
+  const lookups = await api.lookups.academic();
+  const err = h('div', { class: 'form-error', hidden: true, role: 'alert' });
+  const btn = h('button', { class: 'btn btn-accent btn-block btn-lg', type: 'submit' }, t('reg.submit'));
+  const study = studyFields(lookups);
   const form = h('form', { novalidate: true },
-    h('h1', {}, 'Create your student account'),
-    h('p', { class: 'muted' }, 'Register free. Buy a plan when you are ready to start the paid question papers.'),
+    h('div', { class: 'lang-switch' }, h('a', { href: '#/language' }, t('lang.change'))),
+    h('h1', {}, t('reg.title')),
+    h('p', { class: 'muted' }, t('reg.sub')),
     err,
-    field('Full name', h('input', { name: 'full_name', autocomplete: 'name', required: true, maxlength: 120 })),
-    field('Email', h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true })),
-    field('Mobile number', h('input', { name: 'phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: 15, pattern: '[0-9+ ]{10,15}' }), 'Optional. Used on payment receipts.'),
-    field('Password', h('input', { name: 'password', type: 'password', autocomplete: 'new-password', required: true, minlength: 8 }), 'At least 8 characters.'),
-    field('Confirm password', h('input', { name: 'confirm', type: 'password', autocomplete: 'new-password', required: true })),
-    h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'agree' }), 'I agree to use this portal fairly and not share paper content.'),
+    h('fieldset', {}, h('legend', {}, t('reg.account')),
+      field(t('reg.name'), h('input', { name: 'full_name', autocomplete: 'name', required: true, maxlength: 120 })),
+      field(t('reg.email'), h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true })),
+      field(t('reg.mobile'), h('input', { name: 'phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: 15, pattern: '[0-9+ ]{10,15}' }), t('reg.mobile_hint')),
+      field(t('reg.password'), h('input', { name: 'password', type: 'password', autocomplete: 'new-password', required: true, minlength: 8 }), t('reg.password_hint')),
+      field(t('reg.confirm'), h('input', { name: 'confirm', type: 'password', autocomplete: 'new-password', required: true }))),
+    study.el,
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', name: 'agree' }), t('reg.agree')),
     btn,
-    h('div', { class: 'auth-switch' }, 'Already registered? ', h('a', { href: '#/login' }, 'Sign in')));
+    h('div', { class: 'auth-switch' }, t('reg.have_account'), ' ', h('a', { href: '#/login' }, t('reg.sign_in'))));
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = formData(form);
-    const problem = !d.full_name.trim() ? 'Enter your full name.'
-      : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim()) ? 'Enter a valid email address.'
-      : d.phone && !/^[0-9+ ]{10,15}$/.test(d.phone) ? 'Enter a valid mobile number (10–15 digits).'
-      : d.password.length < 8 ? 'Password must be at least 8 characters.'
-      : d.password !== d.confirm ? 'Passwords do not match.'
-      : !d.agree ? 'Please accept the fair-use statement.' : null;
-    if (problem) { err.textContent = problem; err.hidden = false; return; }
-    err.hidden = true; btn.disabled = true; btn.textContent = 'Creating account…';
+    const sp = { preferred_language: getLang(), ...study.values() };
+    const checked = validateStudyProfile(sp, lookups);
+    const problem = !d.full_name.trim() ? 'err.name'
+      : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim()) ? 'err.email'
+      : d.phone && !/^[0-9+ ]{10,15}$/.test(d.phone) ? 'err.mobile'
+      : d.password.length < 8 ? 'err.password'
+      : d.password !== d.confirm ? 'err.confirm'
+      : !checked.ok ? `err.${checked.code}`
+      : !d.agree ? 'err.agree' : null;
+    if (problem) { err.textContent = t(problem); err.hidden = false; err.scrollIntoView?.({ block: 'center' }); return; }
+    err.hidden = true; btn.disabled = true; btn.textContent = t('reg.submitting');
     try {
-      const res = await api.auth.register({ email: d.email.trim(), password: d.password, full_name: d.full_name.trim(), phone: d.phone.trim() });
+      const res = await api.auth.register({ email: d.email.trim(), password: d.password, full_name: d.full_name.trim(), phone: d.phone.trim(), ...checked.value });
       if (res.needsConfirmation) {
-        layout(root, h('div', {}, h('h1', {}, 'Check your email'),
-          h('p', {}, `We sent a confirmation link to ${d.email.trim()}. Open it to activate your account, then sign in.`),
-          h('a', { class: 'btn btn-primary', href: '#/login' }, 'Go to sign in')));
+        layout(root, h('div', {}, h('h1', {}, t('reg.check_email')),
+          h('p', {}, t('reg.check_email_text', { email: d.email.trim() })),
+          h('a', { class: 'btn btn-primary', href: '#/login' }, t('reg.go_sign_in'))));
         return;
       }
       await api.auth.signIn(d.email.trim(), d.password);
-      toast('Welcome! Your account is ready.', 'ok');
+      toast(t('reg.welcome'), 'ok');
       document.dispatchEvent(new Event('app:signed-in'));
     } catch (ex) {
       err.textContent = errorText(ex); err.hidden = false;
-    } finally { btn.disabled = false; btn.textContent = 'Create account'; }
+    } finally { btn.disabled = false; btn.textContent = t('reg.submit'); }
   });
   layout(root, form);
 }

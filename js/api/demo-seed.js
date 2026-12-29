@@ -83,6 +83,59 @@ export const SEED_QUESTIONS = [
 export const SEED_USERS = [
   { email: 'admin@demo.local', password: 'Admin@2027', role: 'admin', full_name: 'Demo Administrator', student_code: null },
   // student1 starts with 5 free paper credits so the UI can be tried at once (e.g. open JEE27-001).
-  { email: 'student1@demo.local', password: 'Student@2027', role: 'student', full_name: 'Aarav Sharma', student_code: 'JEE27-0001', credits: 5 },
+  { email: 'student1@demo.local', password: 'Student@2027', role: 'student', full_name: 'Aarav Sharma', student_code: 'JEE27-0001', credits: 5,
+    // Sample study details (Phase 1): CBSE, Class 12, PCM, English.
+    preferred_language: 'en', country_code: 'IN', state_code: 'MH', board_code: 'CBSE', class_level: 12, subject_combo: 'PCM', study_medium: 'en', academic_year: '2026-27' },
   { email: 'student2@demo.local', password: 'Student@2027', role: 'student', full_name: 'Diya Patel', student_code: 'JEE27-0002', compensatory_time: true, unlimited: true },
 ];
+
+// ---------------- Study details lookups (Phase 1) ----------------
+// The same rows are inserted by supabase/migrations/20261228000003_study_profile.sql.
+// Boards are the ones named in the project brief plus "Other State Board"; an admin can add more.
+// content_status: 'pilot' = first board to get study content (CBSE), 'later' = after the pilot.
+const st = (code, name_en, name_hi) => ({ code, name_en, name_hi, is_active: true });
+const STATES = [
+  st('AP', 'Andhra Pradesh', 'आंध्र प्रदेश'), st('AR', 'Arunachal Pradesh', 'अरुणाचल प्रदेश'), st('AS', 'Assam', 'असम'),
+  st('BR', 'Bihar', 'बिहार'), st('CG', 'Chhattisgarh', 'छत्तीसगढ़'), st('GA', 'Goa', 'गोवा'), st('GJ', 'Gujarat', 'गुजरात'),
+  st('HR', 'Haryana', 'हरियाणा'), st('HP', 'Himachal Pradesh', 'हिमाचल प्रदेश'), st('JH', 'Jharkhand', 'झारखंड'),
+  st('KA', 'Karnataka', 'कर्नाटक'), st('KL', 'Kerala', 'केरल'), st('MP', 'Madhya Pradesh', 'मध्य प्रदेश'),
+  st('MH', 'Maharashtra', 'महाराष्ट्र'), st('MN', 'Manipur', 'मणिपुर'), st('ML', 'Meghalaya', 'मेघालय'), st('MZ', 'Mizoram', 'मिज़ोरम'),
+  st('NL', 'Nagaland', 'नागालैंड'), st('OD', 'Odisha', 'ओडिशा'), st('PB', 'Punjab', 'पंजाब'), st('RJ', 'Rajasthan', 'राजस्थान'),
+  st('SK', 'Sikkim', 'सिक्किम'), st('TN', 'Tamil Nadu', 'तमिलनाडु'), st('TG', 'Telangana', 'तेलंगाना'), st('TR', 'Tripura', 'त्रिपुरा'),
+  st('UP', 'Uttar Pradesh', 'उत्तर प्रदेश'), st('UK', 'Uttarakhand', 'उत्तराखंड'), st('WB', 'West Bengal', 'पश्चिम बंगाल'),
+  st('AN', 'Andaman and Nicobar Islands', 'अंडमान और निकोबार द्वीपसमूह'), st('CH', 'Chandigarh', 'चंडीगढ़'),
+  st('DD', 'Dadra and Nagar Haveli and Daman and Diu', 'दादरा और नगर हवेली और दमन और दीव'), st('DL', 'Delhi', 'दिल्ली'),
+  st('JK', 'Jammu and Kashmir', 'जम्मू और कश्मीर'), st('LA', 'Ladakh', 'लद्दाख'), st('LD', 'Lakshadweep', 'लक्षद्वीप'),
+  st('PY', 'Puducherry', 'पुडुचेरी'),
+].map((s, i) => ({ ...s, sort_order: i + 1 }));
+
+const bd = (code, name_en, name_hi, board_type, state_code = null, content_status = 'later') =>
+  ({ code, name_en, name_hi, board_type, state_code, content_status, is_active: true });
+const BOARDS = [
+  bd('CBSE', 'CBSE (Central Board of Secondary Education)', 'CBSE (केंद्रीय माध्यमिक शिक्षा बोर्ड)', 'national', null, 'pilot'),
+  bd('CISCE', 'ICSE / ISC (CISCE)', 'ICSE / ISC (CISCE)', 'national'),
+  bd('NIOS', 'NIOS (National Institute of Open Schooling)', 'NIOS (राष्ट्रीय मुक्त विद्यालयी शिक्षा संस्थान)', 'open'),
+  bd('MH_SB', 'Maharashtra State Board', 'महाराष्ट्र राज्य बोर्ड', 'state', 'MH'),
+  bd('GJ_SB', 'Gujarat State Board', 'गुजरात राज्य बोर्ड', 'state', 'GJ'),
+  bd('UP_SB', 'Uttar Pradesh Board', 'उत्तर प्रदेश बोर्ड', 'state', 'UP'),
+  bd('RJ_SB', 'Rajasthan Board', 'राजस्थान बोर्ड', 'state', 'RJ'),
+  bd('KA_SB', 'Karnataka State Board', 'कर्नाटक राज्य बोर्ड', 'state', 'KA'),
+  bd('TN_SB', 'Tamil Nadu State Board', 'तमिलनाडु राज्य बोर्ड', 'state', 'TN'),
+  bd('WB_SB', 'West Bengal Board', 'पश्चिम बंगाल बोर्ड', 'state', 'WB'),
+  bd('BR_SB', 'Bihar Board', 'बिहार बोर्ड', 'state', 'BR'),
+  bd('OTHER_SB', 'Other State Board', 'अन्य राज्य बोर्ड', 'state'),
+].map((b, i) => ({ ...b, sort_order: i + 1 }));
+
+const YEARS = [
+  { code: '2026-27', label: '2026–27', is_current: true, is_active: true, sort_order: 1 },
+  { code: '2027-28', label: '2027–28', is_current: false, is_active: true, sort_order: 2 },
+];
+
+const COMBOS = [
+  { code: 'SCI10', name_en: 'Science and Mathematics', name_hi: 'विज्ञान और गणित', class_levels: [10], subjects: ['science', 'mathematics'] },
+  { code: 'PCM', name_en: 'PCM: Physics, Chemistry, Mathematics', name_hi: 'PCM: भौतिकी, रसायन विज्ञान, गणित', class_levels: [11, 12], subjects: ['physics', 'chemistry', 'mathematics'] },
+  { code: 'PCB', name_en: 'PCB: Physics, Chemistry, Biology', name_hi: 'PCB: भौतिकी, रसायन विज्ञान, जीव विज्ञान', class_levels: [11, 12], subjects: ['physics', 'chemistry', 'biology'] },
+  { code: 'PCMB', name_en: 'PCMB: Physics, Chemistry, Mathematics, Biology', name_hi: 'PCMB: भौतिकी, रसायन विज्ञान, गणित, जीव विज्ञान', class_levels: [11, 12], subjects: ['physics', 'chemistry', 'mathematics', 'biology'] },
+].map((c, i) => ({ ...c, is_active: true, sort_order: i + 1 }));
+
+export const SEED_LOOKUPS = { states: STATES, education_boards: BOARDS, academic_years: YEARS, subject_combinations: COMBOS };

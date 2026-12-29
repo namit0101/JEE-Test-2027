@@ -169,7 +169,8 @@ export async function profile(root, { refreshProfile }) {
           h('dt', {}, 'Exam timing'), h('dd', {}, p.compensatory_time ? '240 minutes (compensatory)' : '180 minutes'),
           h('dt', {}, 'Plan'), h('dd', {}, account.entitlement.unlimited ? 'Unlimited' : `${account.entitlement.credits} paper credit(s)`),
           h('dt', {}, 'Registered'), h('dd', {}, fmtDate(p.created_at))),
-        h('p', { class: 'muted' }, 'To change your name, ID or timing, contact the administrator.')),
+        h('p', { class: 'muted' }, 'To change your name, ID or timing, contact the administrator.'),
+        h('a', { class: 'btn btn-sm', href: '#/student/study' }, 'Study details (board, class, subjects, language)')),
       h('div', { class: 'card' }, h('h2', {}, 'Change password'), passwordForm())));
   await refreshProfile();
 }
