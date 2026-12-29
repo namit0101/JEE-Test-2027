@@ -9,6 +9,8 @@ import { OWNER, mailLink, telLink } from '../js/lib/site-info.js';
 import { TEXT, LANGS, t, setLang, storedLang, getLang, nameOf } from '../js/lib/i18n.js';
 import { validateStudyProfile, boardsForState, combosForClass, isStudyProfileComplete, hasStudyInput, STUDY_ERRORS } from '../js/lib/study-profile.js';
 import { SEED_LOOKUPS } from '../js/api/demo-seed.js';
+import { TEST_KEYS, loadTests, makeSheet, markSheet, isNew, myPractice, savePractice } from '../js/lib/practice.js';
+import { videoLink } from '../js/lib/videos.js';
 import { COURSE_KEYS, loadCourse, chaptersOf, findChapter, boardStudyState, subjectsOf, hasContent } from '../js/lib/board-study.js';
 
 const out = document.getElementById('out');
@@ -875,6 +877,144 @@ suite('Phase 2: Board Study screens', async (test) => {
     const root = await show(board.default, { ...GOOD, academic_year: '2027-28' }, {}, 'hi');
     eq(root.querySelector('h1').textContent, 'बोर्ड की पढ़ाई');
     assert(root.querySelector('[data-test="english-note"]') && root.querySelector('[data-test="year-note"]').textContent.includes('2026-27'));
+  });
+});
+
+suite('Phase 3: chapter tests', (test) => {
+  test('every Class 10 and 12 chapter has 5 complete questions, each with 4 different options', async () => {
+    eq([...TEST_KEYS].sort(), COURSE_KEYS.filter((k) => !k.endsWith('-11')).sort());
+    let count = 0;
+    for (const key of TEST_KEYS) {
+      const [subject, cls] = key.split('-');
+      const sets = await loadTests(subject, Number(cls));
+      eq(Object.keys(sets).map(Number), chaptersOf(await courseOf(key)).map((c) => c.no), key);
+      for (const [no, list] of Object.entries(sets)) {
+        eq(list.length, 5, `${key} ${no}`);
+        for (const x of list) {
+          count++;
+          eq([x.parts, new Set(x.options).size], [6, 4], `${key} ${no}: ${x.q}`);
+          for (const s of [x.q, ...x.options, x.why]) assert(s && (s.match(/\$/g) || []).length % 2 === 0, `${key} ${no}: ${s}`);
+        }
+      }
+    }
+    eq(count, 390);
+  });
+  test('Class 11 and unknown subjects have no tests', async () => {
+    eq([await loadTests('physics', 11), await loadTests('history', 12), await loadTests('constructor', 12)], [null, null, null]);
+  });
+  test('shuffling moves the options but keeps the right answer', async () => {
+    const list = (await loadTests('physics', 12))[3];
+    const places = new Set();
+    for (let n = 0; n < 40; n++) makeSheet(list).forEach((x, i) => {
+      eq(x.options[x.correct], list[i].options[0]); eq([...x.options].sort(), [...list[i].options].sort()); places.add(x.correct);
+    });
+    eq(places.size, 4, 'the answer appears in all four places');
+  });
+  test('marking: 1 for correct, 0 for wrong or blank', () => {
+    const sheet = [{ correct: 0 }, { correct: 1 }, { correct: 2 }];
+    eq(markSheet(sheet, [0, 3, null]), { score: 1, max: 3, skipped: 1, wrong: 1 });
+    eq(markSheet(sheet, [0, 1, 2]).score, 3); eq(markSheet(sheet, [null, null, null]).skipped, 3);
+  });
+  test('"New" lasts 14 days and never shows before the date', () => {
+    const at = (d) => Date.parse(d);
+    eq([isNew('2026-12-29', at('2026-12-30')), isNew('2026-12-29', at('2027-01-13')), isNew('2026-12-29', at('2026-12-01'))], [true, false, false]);
+  });
+  test('attempts and best score are kept for each student separately', () => {
+    const old = localStorage.getItem('jee2027-practice');
+    savePractice('t-a', 'physics-12-1', { score: 4, max: 5 }); savePractice('t-a', 'physics-12-1', { score: 2, max: 5 });
+    eq(myPractice('t-a')['physics-12-1'], { attempts: 2, best: 4, max: 5 }); eq(myPractice('t-b'), {});
+    if (old === null) localStorage.removeItem('jee2027-practice'); else localStorage.setItem('jee2027-practice', old);
+  });
+  test('video links go only to the NCERT channel; chapters without a lesson have none', async () => {
+    let none = 0;
+    for (const key of COURSE_KEYS) {
+      const [subject, cls] = key.split('-');
+      for (const c of chaptersOf(await courseOf(key))) {
+        const link = videoLink(subject, Number(cls), c);
+        if (link === null) none++; else assert(link.startsWith('https://www.youtube.com/channel/UCT0s92hGjqLX6p7qY9BBrSA/search?query='), link);
+      }
+    }
+    eq(none, 2);
+  });
+});
+
+suite('Phase 3: Boards and Tests screens', async (test) => {
+  const { IS_DEMO, api } = await import('../js/api/index.js');
+  if (!IS_DEMO) return;
+  const board = await import('../js/views/student/board.js');
+  const tests = await import('../js/views/student/tests.js');
+  const practice = (await import('../js/views/student/practice.js')).default;
+  const me = { ...GOOD, id: 't-screen', subject_combo: 'PCM' };
+  const show = async (view, params = {}, profile = me) => {
+    const prev = localStorage.getItem(LANG_KEY);
+    setLang('en');
+    const root = document.createElement('div');
+    root.stop = await view(root, { profile, params, navigate: () => {} });
+    if (prev) setLang(prev); else localStorage.removeItem(LANG_KEY);
+    return root;
+  };
+  test('Boards shows Class 10 and Class 12 to every student, even without study details', async () => {
+    const root = await show(board.boards, {}, { id: 'x' });
+    eq([...root.querySelectorAll('[data-class]')].map((s) => [s.dataset.class, s.querySelectorAll('[data-subject]').length]), [['10', 2], ['12', 4]]);
+    const ch = await show(board.chapter, { cls: '10', subject: 'science', no: '5' }, { id: 'x' });
+    eq(ch.querySelector('h1').textContent, '5. Life Processes');
+    eq(ch.querySelector('[data-test="chapter-test"] a').getAttribute('href'), '#/boards/10/science/5/test');
+    assert(ch.querySelector('[data-test="video"] a').rel.includes('noopener'));
+  });
+  test('Boards refuses other classes and wrong subjects', async () => {
+    for (const p of [{ cls: '11', subject: 'physics' }, { cls: '10', subject: 'physics' }, { cls: 'constructor', subject: 'name' }]) {
+      assert((await show(board.chapters, p)).querySelector('[data-test="not-found"]'), JSON.stringify(p));
+      assert((await show(practice, { ...p, no: '1' })).querySelector('[data-test="not-found"]'), JSON.stringify(p));
+    }
+  });
+  test('a Class 11 chapter says that its test is not added yet', async () => {
+    const root = await show(board.chapter, { subject: 'physics', no: '1' }, { ...me, class_level: 11 });
+    const box = root.querySelector('[data-test="chapter-test"]');
+    assert(!box.querySelector('a') && box.textContent.includes('not added yet'));
+  });
+  test('taking a test: instructions, 5 questions, submit once, then score and answers', async () => {
+    const old = localStorage.getItem('jee2027-practice');
+    localStorage.removeItem('jee2027-practice');
+    const root = await show(practice, { cls: '12', subject: 'physics', no: '3' });
+    document.body.append(root); // radios only send 'change' when they are on the page
+    assert(root.querySelector('[data-test="practice-intro"]') && !root.querySelector('[data-question]'), 'instructions come first');
+    root.querySelector('[data-test="practice-start"]').click();
+    eq(root.querySelectorAll('[data-question]').length, 5); eq(root.querySelectorAll('input[type=radio]').length, 20);
+    const list = (await loadTests('physics', 12))[3];
+    assert(!root.textContent.includes(list[0].why), 'no answers during the test');
+    const first = root.querySelector('[data-question="1"]');
+    [...first.querySelectorAll('.pt-opt')].find((o) => o.textContent === list[0].options[0]).querySelector('input').click();
+    const second = root.querySelector('[data-question="2"]');
+    [...second.querySelectorAll('.pt-opt')].find((o) => o.textContent !== list[1].options[0]).querySelector('input').click();
+    const submit = root.querySelector('[data-test="practice-submit"]');
+    submit.click(); submit.click();
+    eq([...root.querySelectorAll('[data-state]')].map((x) => x.dataset.state), ['right', 'wrong', 'skipped', 'skipped', 'skipped']);
+    assert(root.querySelector('[data-test="practice-result"]') && root.textContent.includes(list[4].why));
+    eq(myPractice('t-screen')['physics-12-3'], { attempts: 1, best: 1, max: 5 }, 'saved once');
+    root.stop(); root.remove();
+    if (old === null) localStorage.removeItem('jee2027-practice'); else localStorage.setItem('jee2027-practice', old);
+  });
+  test('Tests page: upcoming exams link to official sites, and categories open exam pages', async () => {
+    const root = await show(tests.default);
+    eq([...root.querySelectorAll('.strip-name')].map((a) => a.getAttribute('href')), ['#/tests/jee-main', '#/tests/class-10', '#/tests/class-12']);
+    eq([...root.querySelectorAll('[data-test="upcoming"] a[target]')].map((a) => new URL(a.href).host), ['jeemain.nta.nic.in', 'www.cbse.gov.in', 'www.cbse.gov.in']);
+    eq(root.querySelectorAll('[data-category]').length, 2);
+  });
+  test('JEE cards show questions, marks, time and Attempt; 12 at a time', async () => {
+    await api.auth.signIn('student1@demo.local', 'Student@2027');
+    const root = await show(tests.examTests, { exam: 'jee-main' });
+    eq(root.querySelectorAll('.test-card').length, 12);
+    const card = [...root.querySelectorAll('.test-card')].find((c) => c.querySelector('h3').textContent === 'Mock Test 5');
+    eq([...card.querySelectorAll('dd')].map((d) => d.textContent), ['75', '300', '180 min']);
+    root.querySelector('.test-more button').click();
+    eq(root.querySelectorAll('.test-card').length, 24);
+    await api.auth.signOut();
+  });
+  test('Class 12 cards: one per chapter, opening that chapter test', async () => {
+    const root = await show(tests.examTests, { exam: 'class-12' });
+    eq([...root.querySelectorAll('[data-tab]')].map((b) => b.dataset.tab), ['physics', 'chemistry', 'mathematics', 'biology']);
+    eq(root.querySelector('.test-card a').getAttribute('href'), '#/boards/12/physics/1/test');
+    assert((await show(tests.examTests, { exam: 'nope' })).querySelector('.empty'));
   });
 });
 

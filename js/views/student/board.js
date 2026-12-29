@@ -1,15 +1,17 @@
 // Board Study pages: subjects, the chapter list of a subject, and a chapter with notes.
-// A student sees only the subjects of their own class and subject group.
+// #/board shows the student's own class and subjects. #/boards shows all of Class 10 and Class 12.
 import { api } from '../../api/index.js';
 import { h, mount } from '../../lib/dom.js';
 import { rich } from '../../lib/rich.js';
 import { t, getLang } from '../../lib/i18n.js';
+import { videoLink } from '../../lib/videos.js';
+import { loadTests, TEST_MINUTES } from '../../lib/practice.js';
 import { CONTENT, boardStudyState, subjectsOf, loadCourse, chaptersOf, findChapter } from '../../lib/board-study.js';
 
-const subjectName = (s) => t(`subj.${s}`);
-const back = (href, label) => h('p', { class: 'crumb' }, h('a', { href: '#' + href }, `← ${label}`));
-const head = (title, sub) => h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, title), sub ? h('p', { class: 'muted' }, sub) : null));
-const classLine = (p) => `${p.board_code} · ${t('sp.class_n', { n: p.class_level })}`;
+export const subjectName = (s) => t(`subj.${s}`);
+export const back = (href, label) => h('p', { class: 'crumb' }, h('a', { href: '#' + href }, `← ${label}`));
+export const head = (title, sub) => h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, title), sub ? h('p', { class: 'muted' }, sub) : null));
+export const classLine = (p) => `${p.board_code} · ${t('sp.class_n', { n: p.class_level })}`;
 
 /** Things the student must know: another year, English only. */
 function notices(p) {
@@ -35,14 +37,39 @@ function ready(root, profile) {
   return false;
 }
 
-function notFound(root, href, label) {
+export function notFound(root, href, label) {
   mount(root, back(href, label), h('div', { class: 'card', 'data-test': 'not-found' }, h('p', {}, t('bs.not_found'))));
 }
 
-/** The course, only if the subject belongs to this student's group. */
-async function myCourse(profile, subject) {
-  const lookups = await api.lookups.academic();
-  return subjectsOf(profile, lookups).includes(subject) ? loadCourse(profile.board_code, subject, profile.class_level) : null;
+/** Classes in the Boards section, with their subjects. */
+export const BOARD_CLASSES = { 10: ['science', 'mathematics'], 12: ['physics', 'chemistry', 'mathematics', 'biology'] };
+
+/**
+ * The course an address points to: { course, base, up, p }, or null after showing why it cannot open.
+ * With params.cls (Boards section) any student may open it; without it, only their own subjects.
+ */
+export async function openCourse(root, profile, params) {
+  const all = params.cls !== undefined;
+  if (!all && !ready(root, profile)) return null;
+  const up = all ? ['/boards', t('nav.boards')] : ['/board', t('hub.board_title')];
+  const p = all ? { board_code: 'CBSE', class_level: Number(params.cls), academic_year: profile.academic_year || CONTENT.CBSE.session, study_medium: profile.study_medium } : profile;
+  const allowed = all ? (Object.hasOwn(BOARD_CLASSES, params.cls) ? BOARD_CLASSES[params.cls] : []) : subjectsOf(profile, await api.lookups.academic());
+  const course = allowed.includes(params.subject) ? await loadCourse(p.board_code, params.subject, p.class_level) : null;
+  if (!course) { notFound(root, ...up); return null; }
+  return { course, up, p, base: all ? `/boards/${params.cls}/${course.subject}` : `/board/${course.subject}` };
+}
+
+/** Boards section: Class 10 and Class 12, each with its subjects. */
+export async function boards(root, { profile }) {
+  const groups = await Promise.all(Object.entries(BOARD_CLASSES).map(async ([cls, subjects]) =>
+    [cls, await Promise.all(subjects.map((s) => loadCourse('CBSE', s, Number(cls))))]));
+  mount(root, head(t('nav.boards'), t('bs.boards_sub')),
+    boardStudyState(profile) === 'ok' ? h('p', {}, h('a', { href: '#/board' }, t('bs.my_subjects'))) : null,
+    groups.map(([cls, courses]) => h('section', { class: 'bs-class', 'data-class': cls }, h('h2', {}, `CBSE ${t('sp.class_n', { n: cls })}`),
+      h('div', { class: 'grid grid-2' }, courses.map((c) => h('div', { class: 'card', 'data-subject': c.subject }, h('h3', {}, subjectName(c.subject)),
+        h('p', { class: 'muted' }, t('bs.count', { n: chaptersOf(c).length, marks: c.total })),
+        h('a', { class: 'btn btn-primary', href: `#/boards/${cls}/${c.subject}` }, t('bs.open_chapters'))))),
+      h('p', {}, h('a', { href: `#/tests/class-${cls}` }, t('bs.class_tests'))))));
 }
 
 export default async function subjects(root, { profile }) {
@@ -57,14 +84,14 @@ export default async function subjects(root, { profile }) {
 }
 
 export async function chapters(root, { profile, params }) {
-  if (!ready(root, profile)) return;
-  const course = await myCourse(profile, params.subject);
-  if (!course) return notFound(root, '/board', t('hub.board_title'));
-  mount(root, back('/board', t('hub.board_title')), head(subjectName(course.subject), classLine(profile)), notices(profile),
+  const place = await openCourse(root, profile, params);
+  if (!place) return;
+  const { course, base, up, p } = place;
+  mount(root, back(...up), head(subjectName(course.subject), classLine(p)), notices(p),
     h('div', { class: 'card' }, h('h2', {}, t('bs.chapters')),
       course.units.map((u) => h('section', { class: 'bs-unit' }, u.name ? h('h3', {}, u.name) : null,
         h('ul', { class: 'bs-list' }, u.chapters.map((c) => h('li', {},
-          h('a', { href: `#/board/${course.subject}/${c.no}`, 'data-chapter': c.no }, h('span', { class: 'bs-no' }, c.no), c.name))))))),
+          h('a', { href: `#${base}/${c.no}`, 'data-chapter': c.no }, h('span', { class: 'bs-no' }, c.no), c.name))))))),
     h('div', { class: 'card' }, h('h2', {}, t('bs.marks')),
       h('dl', { class: 'kv bs-marks' }, course.marks.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]),
         h('dt', {}, h('b', {}, t('bs.total'))), h('dd', {}, course.total)),
@@ -75,17 +102,18 @@ export async function chapters(root, { profile, params }) {
 }
 
 export async function chapter(root, { profile, params }) {
-  if (!ready(root, profile)) return;
-  const course = await myCourse(profile, params.subject);
-  if (!course) return notFound(root, '/board', t('hub.board_title'));
-  const list = `/board/${course.subject}`;
+  const place = await openCourse(root, profile, params);
+  if (!place) return;
+  const { course, base: list, p } = place;
   const found = findChapter(course, params.no);
   if (!found) return notFound(root, list, subjectName(course.subject));
   const { chapter: c, prev, next } = found;
+  const video = videoLink(course.subject, course.class_level, c);
+  const test = (await loadTests(course.subject, course.class_level))?.[c.no];
   const step = (x, cls, label) => (x ? h('a', { class: `btn ${cls}`, href: `#${list}/${x.no}` }, label) : h('span'));
   mount(root, back(list, subjectName(course.subject)),
-    head(`${c.no}. ${c.name}`, [classLine(profile), subjectName(course.subject), c.unit].filter(Boolean).join(' · ')),
-    notices(profile),
+    head(`${c.no}. ${c.name}`, [classLine(p), subjectName(course.subject), c.unit].filter(Boolean).join(' · ')),
+    notices(p),
     h('p', { class: 'note-dark', 'data-test': 'draft-note' }, t('bs.draft')),
     c.check ? h('p', { class: 'note-dark', 'data-test': 'check-note' }, c.check) : null,
     h('div', { class: 'card' }, h('h2', {}, t('bs.topics')), h('ul', {}, c.topics.map((x) => h('li', {}, x))),
@@ -94,5 +122,12 @@ export async function chapter(root, { profile, params }) {
     h('div', { class: 'card' }, h('h2', {}, t('bs.notes')), h('ul', { class: 'bs-notes' }, c.notes.map((x) => h('li', {}, x)))),
     c.formulas.length ? h('div', { class: 'card' }, h('h2', {}, t('bs.formulas')),
       h('div', { class: 'bs-formulas' }, c.formulas.map((f) => h('div', { class: 'bs-formula' }, rich(f.label, 'div', 'bs-label'), rich(f.tex, 'div', 'bs-tex'))))) : null,
+    h('div', { class: 'grid grid-2 bs-extras' },
+      h('div', { class: 'card', 'data-test': 'video' }, h('h2', {}, t('bs.video')),
+        h('p', { class: 'muted' }, t(video ? 'bs.video_note' : 'bs.video_none')),
+        video ? h('a', { class: 'btn btn-primary', href: video, target: '_blank', rel: 'noopener noreferrer' }, t('bs.video_open')) : null),
+      h('div', { class: 'card', 'data-test': 'chapter-test' }, h('h2', {}, t('ts.chapter_test')),
+        h('p', { class: 'muted' }, test ? t('ts.rule_count', { n: test.length, min: TEST_MINUTES }) : t('ts.not_added')),
+        test ? h('a', { class: 'btn btn-accent', href: `#${list}/${c.no}/test` }, t('ts.take')) : null)),
     h('div', { class: 'bs-steps' }, step(prev, '', `← ${t('bs.prev')}`), step(next, 'btn-primary', `${t('bs.next')} →`)));
 }

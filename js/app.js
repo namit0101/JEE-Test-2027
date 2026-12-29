@@ -38,6 +38,13 @@ const routes = [
   ['/board', () => import('./views/student/board.js').then((m) => m.default), { role: 'student' }],
   ['/board/:subject', () => import('./views/student/board.js').then((m) => m.chapters), { role: 'student' }],
   ['/board/:subject/:no', () => import('./views/student/board.js').then((m) => m.chapter), { role: 'student' }],
+  ['/board/:subject/:no/test', () => import('./views/student/practice.js').then((m) => m.default), { role: 'student' }],
+  ['/boards', () => import('./views/student/board.js').then((m) => m.boards), { role: 'student' }],
+  ['/boards/:cls/:subject', () => import('./views/student/board.js').then((m) => m.chapters), { role: 'student' }],
+  ['/boards/:cls/:subject/:no', () => import('./views/student/board.js').then((m) => m.chapter), { role: 'student' }],
+  ['/boards/:cls/:subject/:no/test', () => import('./views/student/practice.js').then((m) => m.default), { role: 'student' }],
+  ['/tests', () => import('./views/student/tests.js').then((m) => m.default), { role: 'student' }],
+  ['/tests/:exam', () => import('./views/student/tests.js').then((m) => m.examTests), { role: 'student' }],
   ['/student', () => import('./views/student/home.js').then((m) => m.default), { role: 'student' }],
   ['/student/papers', () => import('./views/student/home.js').then((m) => m.papers), { role: 'student' }],
   ['/student/plans', () => import('./views/student/plans.js').then((m) => m.default), { role: 'student' }],
@@ -56,7 +63,7 @@ const ADMIN_NAV = [
 ];
 // Labels are read when the header is drawn, so they follow the chosen language.
 const STUDENT_NAV = () => [
-  ['/home', t('nav.home')], ['/student', 'JEE Main'], ['/student/papers', 'Question Papers'], ['/student/plans', 'Plans'],
+  ['/home', t('nav.home')], ['/boards', t('nav.boards')], ['/tests', t('nav.tests')], ['/student', 'JEE Main'], ['/student/papers', 'Question Papers'], ['/student/plans', 'Plans'],
   ['/student/history', 'History'], ['/student/profile', 'Profile'], ['/contact', 'Contact'],
 ];
 

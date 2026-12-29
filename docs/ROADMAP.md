@@ -22,7 +22,7 @@ Status key: ✅ done · 🟡 in progress / partly verified · ⬜ not started
 | Razorpay (optional) | ✅ | Code written, but switched off (`RAZORPAY_ENABLED: false`) |
 | Admin: dashboard charts, questions, exams, students, results, answers, payments, audit log | ✅ | |
 | Security: row-level security on every table, server functions only, no service key in the frontend, CSV-injection-safe export | ✅ | See `docs/SECURITY.md` |
-| Tests at `/tests/` | ✅ | 85/85 passing in a real browser on 2026-12-29 (demo backend) |
+| Tests at `/tests/` | ✅ | 99/99 passing in a real browser on 2026-12-29 (demo backend) |
 | `start.bat` / `update.bat` / `backup.bat` | ✅ | |
 | Public About page (by a student, for students), Contact us, help guide chatbot | ✅ | Demo-tested. Owner details in `js/lib/site-info.js` |
 | Git and GitHub (`namit0101/JEE-Test-2027`, branch `main`) | ✅ | Latest pushed commit is 5d78b27 |
@@ -35,7 +35,8 @@ Amit chose CBSE first, English first (Hindi next). Phases follow the master plan
 |---|---|---|---|
 | S1 | Language screen, registration with state / board / class / subjects / medium / year, section picker, Study details page | 🟡 | Installed 2026-12-29, 71/71 tests in a real browser (demo mode). Pushed to `main`. Needs migration 000003 run on Supabase |
 | S2 | CBSE Classes 10, 11, 12 in English: subjects, chapter lists, marks, chapter pages with notes and formulas | 🟡 | Built 2026-12-29 from the official CBSE 2026-27 PDFs, 85/85 tests. Not pushed yet. Notes are AI drafts and need a teacher's check |
-| S3–S10 | Hindi notes, other boards, question types, photo answers + AI marking, review, 3D, analytics, admin content, JEE Advanced / NEET | ⬜ | See the master plan |
+| S3 | Boards section (Class 10 and 12), NCERT video links, a 5-question test per chapter, Tests section with exam categories and test cards | 🟡 | Built 2026-12-29, 99/99 tests. Not pushed yet. Questions are AI drafts and need a teacher's check. No Class 11 tests yet |
+| S4–S10 | Hindi notes, other boards, question types, photo answers + AI marking, review, 3D, analytics, admin content, JEE Advanced / NEET | ⬜ | See the master plan |
 
 Open questions: who will check the notes (a teacher for each subject); parent consent wording for students under 18; what class a JEE repeater (Class 12 passed) should pick; NDA or not.
 

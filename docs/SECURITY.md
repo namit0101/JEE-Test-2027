@@ -27,7 +27,9 @@ The database enforces all of this with **Row Level Security**. Hiding a button i
 - **Grading:** done only on the server.
 
 ## Board Study content
-The chapter notes in `js/content/` are free study text in public files, so anyone can read them without signing in. Never put answer keys, paid content or private solutions there.
+The chapter notes in `js/content/` are free study text in public files, so anyone can read them without signing in. Never put paid content, exam answer keys or private solutions there.
+
+One planned exception: the free **chapter tests** (`js/content/tests/`) contain their own answers, because the student sees them right after submitting. They are self-practice, give no rank and cost nothing. They are marked in the browser and never use questions from the question bank. Paid and ranked papers are still marked only on the server.
 
 ## Paper sets
 The generator code is public, so each set is salted with a secret **paper key** that the admin types in when importing. The key is never saved anywhere. Without it, the public code cannot reproduce your answer keys. The demo uses a fixed public key, so **demo papers are not secret**.

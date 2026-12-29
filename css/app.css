@@ -410,3 +410,31 @@ legend { font-weight: 700; color: var(--ink); padding: 0 6px; }
 .bs-tex { overflow-x: auto; overflow-y: hidden; padding: 4px 0; color: var(--ink); }
 .bs-steps { display: flex; justify-content: space-between; gap: 12px; margin: 16px 0 84px; } /* room for the help button */
 @media (max-width: 640px) { .bs-formula { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Phase 3: Boards section, Tests section, chapter tests ---------- */
+.bs-class + .bs-class { margin-top: 28px; }
+.exam-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 26px; }
+.exam-strip .card { margin: 0; display: flex; flex-direction: column; gap: 4px; border-left: 4px solid var(--accent); }
+.strip-name { font-weight: 700; color: var(--ink); }
+[data-category] { margin-bottom: 26px; }
+.tag-new { background: var(--accent-dark); color: #fff; border-radius: 4px; padding: 1px 8px; font-size: .74rem; font-weight: 700; }
+.test-card p { margin: 0; }
+.test-facts { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0; padding: 10px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.test-facts dt { font-size: .76rem; color: var(--grey); }
+.test-facts dd { margin: 0; font-weight: 700; color: var(--ink); }
+.test-card .actions .btn { flex: 1; justify-content: center; text-align: center; }
+.test-more { text-align: center; margin: 18px 0 84px; }
+.pt-bar { position: sticky; top: 56px; z-index: 5; display: flex; justify-content: space-between; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: var(--radius); margin-bottom: 14px; }
+.pt-clock { font-variant-numeric: tabular-nums; }
+.pt-q { border: 1px solid var(--border); min-width: 0; }
+.pt-q legend { font-weight: 700; color: var(--ink); padding: 0 6px; }
+.pt-q .rich { overflow-wrap: anywhere; }
+.pt-opt { display: flex; gap: 10px; align-items: baseline; padding: 9px 10px; margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.pt-opt:hover, .pt-opt:has(input:checked) { background: var(--blue-soft); border-color: var(--blue); }
+.pt-tag { border-radius: 999px; padding: 2px 10px; font-size: .78rem; font-weight: 700; }
+.pt-right { background: var(--ok-soft); color: var(--ok); }
+.pt-wrong { background: #333; color: #fff; }
+.pt-skipped { background: var(--light); color: var(--grey); border: 1px solid var(--border); }
+.pt-answers { margin: 16px 0 84px; }
+.bs-class .grid > .card, .bs-extras > .card { margin: 0; }
+.bs-extras { margin-top: 16px; }
