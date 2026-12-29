@@ -9,6 +9,7 @@ import { OWNER, mailLink, telLink } from '../js/lib/site-info.js';
 import { TEXT, LANGS, t, setLang, storedLang, getLang, nameOf } from '../js/lib/i18n.js';
 import { validateStudyProfile, boardsForState, combosForClass, isStudyProfileComplete, hasStudyInput, STUDY_ERRORS } from '../js/lib/study-profile.js';
 import { SEED_LOOKUPS } from '../js/api/demo-seed.js';
+import { sha256 } from '../js/lib/strong-rng.js';
 import { generateNeetPaper } from '../js/lib/neet/papers.js';
 import { paperByCode } from '../js/lib/paper-sets.js';
 import { SERIES, codeIn, numberIn, seriesOf, seriesOfExam, setInstructions } from '../js/lib/series.js';
@@ -1055,6 +1056,20 @@ suite('NEET paper sets (100 sets × 180 questions)', (test) => {
     eq(parsePaperNo('where is NEET27-014'), 14); eq(codeOf(14, 'neet'), 'NEET27-014');
     eq(reply('NEET27-014', { role: 'student' }).lookup, { type: 'code', no: 14, series: 'neet' });
     assert(reply('neet exam pattern').lines.join(' ').includes('180 MCQs'));
+  });
+});
+
+suite('Paper key strength', (test) => {
+  test('our SHA-256 matches the browser\'s own, for short, long and Hindi text', async () => {
+    for (const text of ['', 'abc', 'a'.repeat(55), 'b'.repeat(56), 'c'.repeat(64), 'd'.repeat(300), 'गुप्त कुंजी|jee|7']) {
+      const own = sha256(text).map((x) => x.toString(16).padStart(8, '0')).join('');
+      const real = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+      eq(own, real, text.slice(0, 10));
+    }
+  });
+  test('JEE: same key gives the same paper; a key differing by one letter gives another', () => {
+    const sig = (salt) => JSON.stringify(generatePaper(7, { salt }).questions.map((q) => [q.content, q.correct_option, q.correct_numeric]));
+    eq(sig('a-key-of-16-chars'), sig('a-key-of-16-chars')); assert(sig('a-key-of-16-chars') !== sig('a-key-of-16-charz'));
   });
 });
 

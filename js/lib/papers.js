@@ -7,6 +7,7 @@
 // randomly chosen values and writes the full method. Answers are therefore
 // derived, not typed. Generation is deterministic: the same code always
 // gives the same paper, so the answer key can be regenerated at any time.
+import { strongNext } from './strong-rng.js';
 
 import { SUBJECTS } from './scoring.js';
 
@@ -19,17 +20,8 @@ export const setNoFromCode = (code) => {
 };
 
 // ---------------- deterministic RNG ----------------
-export function rng(seed) {
-  let a = seed >>> 0;
-  const next = () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return withHelpers(next);
-}
+/** Seeded generator for one part of a paper. The text holds the secret paper key (see strong-rng.js). */
+export const rng = (text) => withHelpers(strongNext(text));
 
 /** int, pick and shuffle on top of a random function. */
 export function withHelpers(next) {
@@ -574,13 +566,6 @@ const cache = new Map();
 /** Public salt used ONLY in demo mode. Production papers use the admin's secret paper key. */
 export const DEMO_SALT = 'demo-mode-public-salt';
 
-/** FNV-1a 32-bit hash: turns (secret key, set, subject) into an RNG seed. */
-export function hashSeed(text) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h >>> 0;
-}
-
 /**
  * Generate the paper for set number 1..100. Deterministic for the same salt.
  * The salt is the admin's secret paper key: because this code is public, papers
@@ -589,12 +574,12 @@ export function hashSeed(text) {
 export function generatePaper(setNo, { salt = DEMO_SALT, pattern = { mcq: 20, num: 5 } } = {}) {
   if (!(setNo >= 1 && setNo <= SET_COUNT)) throw new Error('Set number must be 1–100');
   if (!salt) throw new Error('A paper key is required');
-  const key = `${hashSeed(salt)}:${setNo}:${pattern.mcq}:${pattern.num}`;
+  const key = `${salt}|${setNo}:${pattern.mcq}:${pattern.num}`;
   if (cache.has(key)) return cache.get(key);
   const code = paperCode(setNo);
   const questions = [];
   SUBJECTS.forEach((subject, si) => {
-    const r = rng(hashSeed(`${salt}|${setNo}|${subject}|${si}`));
+    const r = rng(`${salt}|jee|${setNo}|${subject}|${si}`);
     const T = TEMPLATES[subject];
     if (pattern.mcq > T.mcq.length || pattern.num > T.num.length) throw new Error('Pattern larger than template pool');
     r.shuffle(T.mcq).slice(0, pattern.mcq).forEach((tpl, i) => questions.push(buildMcq(r, tpl(r), subject, i + 1)));
