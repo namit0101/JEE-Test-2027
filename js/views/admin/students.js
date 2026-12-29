@@ -101,12 +101,12 @@ export default async function students(root) {
   async function performance(s) {
     const attempts = await api.admin.studentAttempts(s.id);
     modal(`Performance — ${s.full_name}`, attempts.length ? h('div', { class: 'table-wrap' }, h('table', {},
-      h('thead', {}, h('tr', {}, ['Examination', 'Started', 'Status', 'Score', '%', 'Physics', 'Chemistry', 'Maths'].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ['Examination', 'Started', 'Status', 'Score', '%', 'Physics', 'Chemistry', 'Maths', 'Biology'].map((t) => h('th', {}, t)))),
       h('tbody', {}, attempts.map((a) => h('tr', {},
         h('td', {}, a.exam_name), h('td', {}, fmtDate(a.started_at)),
         h('td', {}, a.status === 'submitted' ? badge(a.auto_submitted ? 'Auto-submitted' : 'Submitted', 'ok') : badge('In progress', 'warn')),
         h('td', { class: 'num' }, a.score ?? '—'), h('td', { class: 'num' }, a.status === 'submitted' ? percentage(a.score, a.max_score) : '—'),
-        ['physics', 'chemistry', 'mathematics'].map((k) => h('td', { class: 'num', title: SUBJECT_LABEL[k] }, a.subject_scores?.[k]?.score ?? '—'))))))) : emptyState('No attempts yet.'), { wide: true });
+        ['physics', 'chemistry', 'mathematics', 'biology'].map((k) => h('td', { class: 'num', title: SUBJECT_LABEL[k] }, a.subject_scores?.[k]?.score ?? '—'))))))) : emptyState('No attempts yet.'), { wide: true });
   }
 
   mount(root,

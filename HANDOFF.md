@@ -4,9 +4,9 @@ New chat: open Claude Code in `N:\JEE Exam 2027` and paste the prompt from `docs
 Read in this order: `CLAUDE.md` → this file → `docs/ROADMAP.md` → `docs/SECURITY.md`.
 
 ## Status (2026-12-29)
-The JEE portal, Science app Phase 1 (registration), Phase 2 (CBSE chapters and notes) and Phase 3 (Boards section, videos, chapter tests, Tests section) are built and tested in demo mode in a real browser. Tests at `/tests/` pass 99/99.
-Phase 1 is on GitHub `main` (`cc4192e`). **Phases 2 and 3 are only in the branch `claude/silly-austin-9bad54`: not merged and not pushed. Ask Amit first.**
-Next: a teacher checks the notes and chapter tests, and **Phase 1, go live** in `docs/ROADMAP.md`.
+The JEE portal, Science app Phase 1 (registration), Phase 2 (CBSE chapters and notes), Phase 3 (Boards section, videos, chapter tests, Tests section) and Phase 4 (new home page, 100 NEET sets, full notes) are built and tested in demo mode in a real browser. Tests at `/tests/` pass 109/109.
+Phase 1 is on GitHub `main` (`cc4192e`). **Phases 2, 3 and 4 are only in the branch `claude/silly-austin-9bad54`: not merged and not pushed. Ask Amit first.**
+Next: a teacher checks the notes, chapter tests and NEET questions, and **Phase 1, go live** in `docs/ROADMAP.md`.
 
 ## Environment
 - Folder `N:\JEE Exam 2027` → GitHub `https://github.com/namit0101/JEE-Test-2027` (public), branch `main`.
@@ -22,9 +22,10 @@ Next: a teacher checks the notes and chapter tests, and **Phase 1, go live** in 
 - The QR library (qrcode-generator 1.4.4) loads from jsdelivr with an SRI hash. `vercel.json`'s CSP allows it.
 
 ## Recent changes (newest first)
+- 2026-12-29: **Science app Phase 4: home page, NEET, full notes.** (1) `#/home` (`js/views/student/hub.js`) now looks like the JEE dashboard: greeting, score rings, stat cards, six section cards, chapter of the day, charts; English and Hindi. (2) 100 NEET sets `NEET27-001…100` (180 MCQs: Physics 45, Chemistry 45, Biology 90; 720 marks; 180 min), from `js/lib/neet/`, with the same paper-key method. Codes, names and pattern of both series are in `js/lib/series.js`; `js/lib/paper-sets.js` makes a paper from a code. Pages `#/student/neet`, `#/student/papers/neet`, `#/tests/neet`; the admin Answers page has a NEET tab. New migration `20261229000004_neet.sql` (adds Biology, add-only). The JEE papers are unchanged (same SHA-256 before and after). (3) Full notes for all 134 chapters in `js/content/notes/` (about 37,000 words): explanations, examples and pictures in words. Also fixed: "Buy papers" was hidden on phones, because a rule in `cbt.css` hit every page. Tests 109/109.
 - 2026-12-29: **Science app Phase 3, Boards and Tests sections.** New menu items. `#/boards` shows CBSE Class 10 and 12 to every student (syllabus, notes, videos, test per chapter); `#/board` is still the student's own class. Chapter pages link to NCERT's official YouTube channel, searched for that chapter (`js/lib/videos.js`; links only, nothing embedded or copied). Chapter tests: 390 questions, 5 per chapter for the 78 chapters of Class 10 and 12 (`js/content/tests/`, `js/lib/practice.js`, `js/views/student/practice.js`), marked in the browser, score kept on the device. `#/tests` has upcoming exams, exam categories and test cards (`js/views/student/tests.js`); the layout idea came from mockers.in, with our own design and text. No database change. Tests 99/99.
 - 2026-12-29: **Science app Phase 2, Board Study for CBSE** (Classes 10, 11, 12; English). 10 courses, 134 chapters, each with CBSE topics, key points and formulas. Pages: `#/board`, `#/board/:subject`, `#/board/:subject/:no` (`js/views/student/board.js`), rules in `js/lib/board-study.js`, text in `js/content/cbse/`. No database change: the content is public study text in plain files. Chapter lists and marks were read from the official CBSE 2026-27 PDFs on 2026-12-29. Tests 85/85 (71 old + 14 new); all 395 formulas checked in KaTeX.
-- 2026-12-28: **Science app Phase 1** (installed from Phase1-files.zip and pushed to `main` on 2026-12-29). First-open language screen (English / Hindi, `js/lib/i18n.js`), registration with state, board, class, subject group, medium and academic year (`js/views/study-form.js`), a student home that offers Board Study and Competitive Exams (`js/views/student/hub.js`, route `#/home`; the JEE dashboard stays at `#/student`), and a Study details page (`#/student/study`). Rules in `js/lib/study-profile.js`, mirrored in `demo.js` and in migration `20261228000003_study_profile.sql` (add-only). Demo DB key is now `jee2027-demo-db-v4`; demo student1 has sample CBSE Class 12 PCM details. Tests 71/71 (49 old + 22 new), run in Node with jsdom on Dec 28 and in a real browser on Dec 29. Migration 000003 has not been run on Supabase; run it before the live site uses the new registration page. Board Study content is not built yet (Phase 2). The master plan is in the project files (Science-App-Master-Plan.docx / .pdf).
+- 2026-12-28: **Science app Phase 1** (installed from Phase1-files.zip and pushed to `main` on 2026-12-29). First-open language screen (English / Hindi, `js/lib/i18n.js`), registration with state, board, class, subject group, medium and academic year (`js/views/study-form.js`), a student home that offers Board Study and Competitive Exams (`js/views/student/hub.js`, route `#/home`; the JEE dashboard stays at `#/student`), and a Study details page (`#/student/study`). Rules in `js/lib/study-profile.js`, mirrored in `demo.js` and in migration `20261228000003_study_profile.sql` (add-only). Demo DB key became `jee2027-demo-db-v4`; demo student1 has sample CBSE Class 12 PCM details. Tests 71/71 (49 old + 22 new), run in Node with jsdom on Dec 28 and in a real browser on Dec 29. Migration 000003 has not been run on Supabase; run it before the live site uses the new registration page. Board Study content is not built yet (Phase 2). The master plan is in the project files (Science-App-Master-Plan.docx / .pdf).
 - 2026-12-27: Public **About** page (the landing page for visitors, "by a student, for students", Namit Shukla), a **Contact us** page (9325735442, namitshukla008@gmail.com, a mailto form) and a **help guide chatbot** that finds a student's test. Owner details live in `js/lib/site-info.js`. Also fixed the ☰ menu button showing on wide screens. Tests 49/49.
 - 2026-12-27: Added `CLAUDE.md`, `docs/ROADMAP.md`, `docs/NEXT-CHAT-PROMPT.md` and the `.claude/skills/update-memory` skill.
 - 2026-12-27: UPI payments with admin approval. New migration `20261227000002_upi_payments.sql` (commit 5d78b27).
@@ -34,7 +35,11 @@ Next: a teacher checks the notes and chapter tests, and **Phase 1, go live** in 
 - 2026-12-27: First commit 60f9d54: the whole portal, 100 paper sets, the JEE 2027 Answer tab, registration, plans, resume.
 
 ## Not done / not verified
-- **The Board Study notes are AI-written drafts. No teacher has checked them**, and every chapter page says so.
+- **The Board Study notes are AI-written drafts. No teacher has checked them**, and every chapter page says so. The full notes are in English only.
+- **The NEET questions are AI-written templates and fact tables. No teacher has checked them.** They are mostly easy to medium, easier than the real exam, and questions repeat between sets (about 6,800 different questions across the 100 demo sets).
+- NEET pattern: it follows the last pattern published by NTA. No 2027 bulletin was found on 2026-12-29, and websites disagree on the time (180 or 200 minutes). Check it when NTA publishes.
+- NEET sets have not been imported into a real Supabase project. Run migration 000004 first, on its own.
+- The JEE generator uses a short (32-bit) seed: in theory someone could work out other JEE papers from one they have seen. NEET uses a 128-bit seed. Changing JEE would change every JEE paper, so ask Amit first.
 - Class 10 Science chapters 9 to 12 use NCERT chapter names from memory, because CBSE lists only their topics (marked on the page). CBSE's document is unclear on whether Heredity is in the Class 10 year-end exam (also marked).
 - **The 390 chapter-test questions are AI-written. No teacher has checked them**, and every test says so.
 - Chapter tests: none for Class 11, one per chapter (not per single topic), scores stay on one device. Test cards show the student's own attempts, not everyone's: a total would need a new database function.
@@ -45,7 +50,7 @@ Next: a teacher checks the notes and chapter tests, and **Phase 1, go live** in 
 - Owner details: only the name, phone and email are filled in. `city`, `school` and `photo` in `js/lib/site-info.js` are empty (hidden) until Amit gives them.
 - **The UPI QR has not been scanned with a real phone.** Scan it in GPay or PhonePe, check the name and amount, then cancel.
 - The Supabase path (`js/api/supabase.js`, both SQL migrations, both Edge Functions) is written but **not run against a real
-  Supabase project**. Run the migrations in order, 000001, 000002, then 000003.
+  Supabase project**. Run the migrations in order, 000001, 000002, 000003, then 000004.
 - Razorpay and Vercel deploys have not been tested (they need Amit's accounts).
 - update.bat's "Y, commit my changes" path has not been tried by hand.
 - The spec Amit pasted stopped at section 7 ("Security: role-based access control"). Ask whether there is more.
@@ -56,4 +61,4 @@ Next: a teacher checks the notes and chapter tests, and **Phase 1, go live** in 
 - admin@demo.local / Admin@2027
 - student1@demo.local / Student@2027 (5 credits)
 - student2@demo.local / Student@2027 (4 h compensatory time, unlimited plan)
-- The demo database key is `jee2027-demo-db-v4`. Bump it whenever the seed changes.
+- The demo database key is `jee2027-demo-db-v5`. Bump it whenever the seed changes.

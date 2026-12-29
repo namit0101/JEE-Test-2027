@@ -3,22 +3,25 @@
 // papers (through the normal student API, so it only ever sees that student's own data).
 import { h, mount } from './dom.js';
 import { OWNER } from './site-info.js';
+import { SERIES, codeIn } from './series.js';
 
 // ------------------------------------------------------------------ pure logic (tested)
 
 const norm = (s) => ` ${String(s || '').toLowerCase().replace(/[^a-z0-9₹\s-]/g, ' ').replace(/\s+/g, ' ').trim()} `;
 const has = (t, words) => words.some((w) => t.includes(w.includes(' ') ? w : ` ${w}`));
 
-/** Pull a paper set number (1–100) out of text like "JEE27-014", "paper 14", "set no 7". */
+/** Pull a paper set number (1–100) out of text like "JEE27-014", "NEET27-014", "paper 14", "set no 7". */
 export function parsePaperNo(text) {
   const s = String(text || '').toLowerCase();
-  const m = s.match(/jee\s*-?\s*27\s*-?\s*(\d{1,3})\b/) || s.match(/\b(?:paper|set|test|code)\s*(?:no\.?|number|#)?\s*-?\s*(\d{1,3})\b/) || s.match(/#\s*(\d{1,3})\b/);
+  const m = s.match(/(?:jee|neet)\s*-?\s*27\s*-?\s*(\d{1,3})\b/) || s.match(/\b(?:paper|set|test|code)\s*(?:no\.?|number|#)?\s*-?\s*(\d{1,3})\b/) || s.match(/#\s*(\d{1,3})\b/);
   if (!m) return null;
   const n = Number(m[1]);
   return n >= 1 && n <= 100 ? n : null;
 }
 
-export const codeOf = (n) => `JEE27-${String(n).padStart(3, '0')}`;
+/** 'neet' when the message mentions NEET, otherwise 'jee'. */
+export const seriesIn = (text) => (/\bneet/i.test(String(text || '')) ? 'neet' : 'jee');
+export const codeOf = (n, series = 'jee') => codeIn(SERIES[series], n);
 
 const INTENTS = [
   // A word with a space in it must appear exactly (' key ' = the word "key", not "keyboard").
@@ -64,11 +67,11 @@ export function reply(text, ctx = {}) {
 
   switch (intent) {
     case 'greet':
-      return { lines: [`Hi! 👋 I'm the help guide for this JEE Main 2027 practice portal, made by ${OWNER.name}.`, 'What do you need help with?'], actions: quick(role) };
+      return { lines: [`Hi! 👋 I'm the help guide for this JEE Main and NEET 2027 practice portal, made by ${OWNER.name}.`, 'What do you need help with?'], actions: quick(role) };
     case 'thanks':
-      return { lines: ['You\'re welcome. All the best for JEE! 💪'], actions: [] };
+      return { lines: ['You\'re welcome. All the best for your exam! 💪'], actions: [] };
     case 'about':
-      return { lines: [`This portal was made by ${OWNER.name}, a student, for students preparing for JEE Main.`, 'It gives you full-length practice papers in the real computer-based test format.'], actions: [{ label: 'About this site', route: '/about' }, { label: 'Contact', route: '/contact' }] };
+      return { lines: [`This portal was made by ${OWNER.name}, a student, for students preparing for JEE Main, NEET and CBSE boards.`, 'It gives you full-length practice papers in the real computer-based test format.'], actions: [{ label: 'About this site', route: '/about' }, { label: 'Contact', route: '/contact' }] };
     case 'contact':
       return { lines: [`You can reach ${OWNER.name} directly:`, `📞 ${OWNER.phoneDisplay}`, `✉️ ${OWNER.email}`, 'For a payment problem, mention your UTR number. For a question error, mention the paper code and question number.'], actions: [{ label: 'Contact page', route: '/contact' }, { label: 'Call', href: `tel:+91${OWNER.phone}` }, { label: 'Email', href: `mailto:${OWNER.email}` }] };
     case 'login':
@@ -95,22 +98,24 @@ export function reply(text, ctx = {}) {
     case 'palette':
       return { lines: ['The question palette on the right shows every question: answered, not answered, marked for review, or not visited.', 'Click any number to jump to it. “Mark for review” lets you come back later.', 'Shortcuts: A–D or 1–4 choose an option · N next · P previous · M mark · X clear · F full screen.'], actions: [] };
     case 'pattern':
+      if (seriesIn(text) === 'neet') return { lines: ['NEET papers here have 180 MCQs: Physics 45, Chemistry 45 and Biology 90. 720 marks, 180 minutes.', 'Marking: +4 correct, −1 wrong, 0 if left blank.', 'This follows the last pattern published by NTA; the 2027 pattern is not published yet.'], actions: [{ label: 'About this site', route: '/about' }] };
       return { lines: ['75 questions: 25 each in Physics, Chemistry and Mathematics (20 MCQs + 5 numerical each). 300 marks, 180 minutes.', 'Marking: +4 correct, −1 wrong, 0 if left blank.', 'This follows recent JEE Main Paper 1 papers; it is not the official 2027 pattern.'], actions: [{ label: 'About this site', route: '/about' }] };
     case 'newbie':
       return {
         lines: student
-          ? ['You\'re signed in. Next steps:', '1. Buy a plan (₹100 for 5 papers or ₹500 unlimited).', '2. Open Question Papers and pick a set (JEE27-001 to JEE27-100).', '3. Read the instructions and click Start. The timer starts then.']
-          : ['Welcome! Getting started takes 4 steps:', '1. Create an account (name + email).', '2. Choose a plan: ₹100 for 5 papers or ₹500 unlimited, paid by UPI.', '3. Open Question Papers and pick a set (JEE27-001 to JEE27-100).', '4. Read the instructions and click Start.'],
+          ? ['You\'re signed in. Next steps:', '1. Buy a plan (₹100 for 5 papers or ₹500 unlimited).', '2. Open Question Papers and pick a set: JEE27-001 to JEE27-100, or NEET27-001 to NEET27-100.', '3. Read the instructions and click Start. The timer starts then.']
+          : ['Welcome! Getting started takes 4 steps:', '1. Create an account (name + email).', '2. Choose a plan: ₹100 for 5 papers or ₹500 unlimited, paid by UPI.', '3. Open Question Papers and pick a set: JEE27-001 to JEE27-100, or NEET27-001 to NEET27-100.', '4. Read the instructions and click Start.'],
         actions: student ? [{ label: 'Question Papers', route: '/student/papers' }, { label: 'Plans', route: '/student/plans' }] : signIn,
       };
     case 'code': {
       const no = parsePaperNo(text);
-      if (!student) return { lines: [`Paper ${codeOf(no)} is one of the 100 practice sets.`, 'Sign in, then open Question Papers to find it.'], actions: role === 'admin' ? [{ label: 'JEE 2027 Answer', route: `/admin/answers/${codeOf(no)}` }] : signIn };
-      return { lines: [`Looking up ${codeOf(no)} for you…`], actions: [], lookup: { type: 'code', no } };
+      const series = seriesIn(text), code = codeOf(no, series);
+      if (!student) return { lines: [`Paper ${code} is one of the 100 ${SERIES[series].label} practice sets.`, 'Sign in, then open Question Papers to find it.'], actions: role === 'admin' ? [{ label: `${series.toUpperCase()} 2027 Answer`, route: `/admin/answers/${code}` }] : signIn };
+      return { lines: [`Looking up ${code} for you…`], actions: [], lookup: { type: 'code', no, ...(series === 'neet' ? { series } : {}) } };
     }
     case 'find':
       if (role === 'admin') return { lines: ['As an admin, papers are under Examinations, and answers and methods under JEE 2027 Answer.'], actions: [{ label: 'Examinations', route: '/admin/exams' }, { label: 'JEE 2027 Answer', route: '/admin/answers' }] };
-      if (!student) return { lines: ['To find your test:', '1. Sign in (or create an account if you\'re new).', '2. Click “Question Papers” in the top menu.', '3. Every set has a code from JEE27-001 to JEE27-100. Tabs filter Not started / In progress / Completed.', 'Tip: type a code like “JEE27-014” here after signing in and I\'ll find it for you.'], actions: signIn };
+      if (!student) return { lines: ['To find your test:', '1. Sign in (or create an account if you\'re new).', '2. Click “Question Papers” in the top menu.', '3. Every set has a code: JEE27-001 to JEE27-100, or NEET27-001 to NEET27-100. Tabs filter Not started / In progress / Completed.', 'Tip: type a code like “JEE27-014” here after signing in and I\'ll find it for you.'], actions: signIn };
       return { lines: ['Let me check your papers…'], actions: [], lookup: { type: 'mine' } };
     default:
       return { lines: ['Sorry, I didn\'t quite get that. Try one of these, or type a paper code like “JEE27-014”.'], actions: quick(role) };
@@ -129,7 +134,7 @@ function quick(role) {
 }
 
 /** Turn the student's own exam list into a reply (pure, so it can be tested). */
-export function describeMine(exams, account, { stateOf, no } = {}) {
+export function describeMine(exams, account, { stateOf, no, series } = {}) {
   const sets = exams.filter((e) => e.is_paid || e.paper_code);
   const others = exams.filter((e) => !(e.is_paid || e.paper_code));
   const st = (e) => stateOf(e);
@@ -137,7 +142,7 @@ export function describeMine(exams, account, { stateOf, no } = {}) {
   const canStart = (e) => e.unlocked || ent.unlimited || ent.credits > 0;
 
   if (no) {
-    const code = codeOf(no);
+    const code = codeOf(no, series);
     const e = exams.find((x) => x.paper_code === code);
     if (!e) return { lines: [`I couldn't find ${code} in your list. It may not be published yet.`, 'Open Question Papers to see every set available to you.'], actions: [{ label: 'Question Papers', route: '/student/papers' }] };
     const s = st(e);
@@ -218,7 +223,7 @@ export function initGuide(getCtx) {
       const [{ api }, { examState }] = await Promise.all([import('../api/index.js'), import('../views/student/home.js')]);
       const [exams, account] = await Promise.all([api.student.myExams(), api.student.account()]);
       msg.remove();
-      botSay(describeMine(exams, account, { stateOf: examState, no: r.lookup.type === 'code' ? r.lookup.no : undefined }));
+      botSay(describeMine(exams, account, { stateOf: examState, no: r.lookup.type === 'code' ? r.lookup.no : undefined, series: r.lookup.series }));
     } catch (e) {
       msg.remove();
       botSay({ lines: ['I couldn\'t load your papers just now. Please open Question Papers, or try again.'], actions: [{ label: 'Question Papers', route: '/student/papers' }] });

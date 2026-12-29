@@ -190,15 +190,16 @@ export function createSupabaseApi(config) {
        * Generate sets [from..to] with the admin's secret paper key and store them:
        * questions (tagged with paper_code) + one paid exam per set. Skips sets already imported.
        */
-      async importPaperSets({ salt, from, to, publish, durationMinutes = 180, onProgress }) {
-        const { generatePaper, paperCode } = await import('../lib/papers.js');
+      async importPaperSets({ series = 'jee', salt, from, to, publish, durationMinutes = 180, onProgress }) {
+        const [{ paperByCode }, { SERIES, codeIn, setName, setDescription, setInstructions }] = await Promise.all([import('../lib/paper-sets.js'), import('../lib/series.js')]);
+        const s = SERIES[series];
         const { data: { user } } = await sb.auth.getUser();
         const existing = new Set(await this.importedPaperCodes());
         let done = 0;
         for (let n = from; n <= to; n++) {
-          const code = paperCode(n);
+          const code = codeIn(s, n);
           if (existing.has(code)) { onProgress?.(++done, to - from + 1, code, 'skipped'); continue; }
-          const paper = generatePaper(n, { salt });
+          const paper = paperByCode(code, { salt });
           const qRows = paper.questions.map((q) => ({
             subject: q.subject, chapter: q.chapter, topic: q.topic, difficulty: q.difficulty, qtype: q.qtype,
             content: q.content, options: q.options, correct_option: q.correct_option, correct_numeric: q.correct_numeric,
@@ -208,11 +209,11 @@ export function createSupabaseApi(config) {
           const inserted = unwrap(await sb.from('questions').insert(qRows).select('id'));
           const start = new Date(); start.setHours(0, 0, 0, 0);
           const exam = unwrap(await sb.from('exams').insert({
-            name: `JEE Main 2027 — Paper Set ${code}`, paper_code: code, description: 'Full-length practice paper (75 questions, 300 marks).',
-            instructions: DEFAULT_INSTRUCTIONS, duration_minutes: durationMinutes, compensatory_minutes: 240,
+            name: setName(s, code), paper_code: code, description: setDescription(s),
+            instructions: s.id === 'jee' ? DEFAULT_INSTRUCTIONS : setInstructions(s), duration_minutes: durationMinutes, compensatory_minutes: 240,
             start_at: start.toISOString(), end_at: new Date(start.getTime() + 400 * 86400000).toISOString(),
             is_published: !!publish, is_paid: true, results_published: true, show_solutions: true,
-            mcq_per_subject: 20, numerical_per_subject: 5, created_by: user.id,
+            mcq_per_subject: s.mcq, numerical_per_subject: s.numerical, created_by: user.id,
           }).select('id').single());
           unwrap(await sb.from('exam_questions').insert(paper.questions.map((q, i) => ({
             exam_id: exam.id, question_id: inserted[i].id, subject: q.subject, section: q.section, position: q.position,

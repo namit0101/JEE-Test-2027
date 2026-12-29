@@ -148,7 +148,7 @@ td .clip { max-width: 420px; overflow: hidden; text-overflow: ellipsis; display:
 .badge-warn { background: #fff4e8; color: var(--accent-dark); border-color: #f3d3b0; }
 .badge-blue { background: var(--blue-soft); color: var(--blue-dark); border-color: #cfe0f3; }
 .badge-dark { background: var(--ink); color: #fff; border-color: var(--ink); }
-.subject-physics { color: #1f5fa8; } .subject-chemistry { color: #1e8a4c; } .subject-mathematics { color: #c2650f; }
+.subject-physics { color: #1f5fa8; } .subject-chemistry { color: #1e8a4c; } .subject-mathematics { color: #c2650f; } .subject-biology { color: #6b3fa0; }
 
 /* ---------- Exam cards (student) ---------- */
 .exam-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
@@ -438,3 +438,35 @@ legend { font-weight: 700; color: var(--ink); padding: 0 6px; }
 .pt-answers { margin: 16px 0 84px; }
 .bs-class .grid > .card, .bs-extras > .card { margin: 0; }
 .bs-extras { margin-top: 16px; }
+
+/* ---------- Home page: one card per section ---------- */
+.hub-hero .pill { letter-spacing: .06em; }
+.hub-heading { margin: 22px 0 12px; }
+.hub-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 16px; }
+.grid > .card + .card { margin-top: 0; } .grid + .card { margin-top: 16px; }
+.hub-tile { --tone: var(--blue); position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 18px; box-shadow: 0 4px 16px rgba(10, 20, 34, .05); transition: transform .15s, box-shadow .15s; }
+.hub-tile::before { content: ""; position: absolute; right: -36px; top: -36px; width: 120px; height: 120px; border-radius: 50%; background: var(--tone); opacity: .1; pointer-events: none; }
+.hub-tile:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(10, 20, 34, .12); }
+.hub-tile p { margin: 0; }
+.hub-tile h2 { margin: 0; font-size: 1.15rem; }
+.hub-tile .actions { margin-top: auto; }
+.hub-tile .actions .btn { width: 100%; justify-content: center; text-align: center; background: var(--tone); border-color: var(--tone); color: #fff; }
+.hub-top { display: flex; gap: 12px; align-items: center; }
+.hub-ico { width: 52px; height: 52px; min-width: 52px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; background: color-mix(in srgb, var(--tone, #e07b1f) 16%, #fff); }
+.hub-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.hub-facts span { font-size: .74rem; font-weight: 700; color: var(--tone); background: color-mix(in srgb, var(--tone) 10%, #fff); padding: 1px 9px; border-radius: 999px; }
+.hub-orange { --tone: #b45309; } .hub-green { --tone: #1b7a43; } .hub-purple { --tone: #6b3fa0; } .hub-navy { --tone: #1d3a63; } .hub-gold { --tone: #7a5c00; }
+.hub-today { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 18px 0; padding: 18px 22px; border-radius: 16px; background: linear-gradient(110deg, #fff6ec, #eef4fb); border: 1px solid var(--border); }
+.hub-today .grow { flex: 1 1 240px; }
+.hub-today h2 { margin: 2px 0; font-size: 1.15rem; } .hub-today p { margin: 0; color: var(--grey); } .hub-today small { font-weight: 700; color: var(--accent-dark); }
+.hub-details { margin-top: 16px; margin-bottom: 84px; } /* room for the help button */
+@media (prefers-reduced-motion: reduce) { .hub-tile { transition: none; } .hub-tile:hover { transform: none; } }
+
+/* ---------- Longer chapter notes ---------- */
+.bs-part + .bs-part { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.bs-part h3 { margin: 0 0 6px; font-size: 1.05rem; color: var(--ink); }
+.bs-part .rich { line-height: 1.65; margin: 0 0 8px; overflow-wrap: anywhere; }
+.bs-box { border-left: 4px solid var(--blue); background: var(--blue-soft); border-radius: 0 var(--radius) var(--radius) 0; padding: 10px 14px; margin: 14px 0 0; }
+.bs-box b { display: block; margin-bottom: 2px; color: var(--ink); }
+.bs-box .rich { margin: 0; line-height: 1.6; }
+.bs-picture { border-left-color: var(--accent); background: #fff6ec; }

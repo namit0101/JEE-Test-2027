@@ -2,7 +2,7 @@
 import { api } from '../../api/index.js';
 import { h, mount, modal, field, select, toast, errorText, confirmDialog, badge, emptyState } from '../../lib/dom.js';
 import { rich, questionImage } from '../../lib/rich.js';
-import { SUBJECTS, SUBJECT_LABEL } from '../../lib/scoring.js';
+import { ALL_SUBJECTS as SUBJECTS, SUBJECT_LABEL } from '../../lib/scoring.js';
 
 const PAGE = 50;
 

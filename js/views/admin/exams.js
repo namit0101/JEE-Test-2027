@@ -1,7 +1,8 @@
 // Examination management: create, configure, choose questions, assign students, publish.
 import { api } from '../../api/index.js';
 import { h, mount, modal, field, toast, errorText, confirmDialog, badge, fmtDate, toLocalInput, fromLocalInput, emptyState, select } from '../../lib/dom.js';
-import { SUBJECTS, SUBJECT_LABEL, DEFAULT_PATTERN } from '../../lib/scoring.js';
+import { SUBJECTS, ALL_SUBJECTS, SUBJECT_LABEL, DEFAULT_PATTERN } from '../../lib/scoring.js';
+import { seriesOf } from '../../lib/series.js';
 import { defaultInstructions } from '../../api/demo.js';
 
 export function examStatus(e) {
@@ -22,14 +23,14 @@ export default async function exams(root, { navigate }) {
     const hiddenSets = rows.length - rows.filter((e) => !e.paper_code).length;
     mount(list,
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: showSets, onchange: (e) => { showSets = e.target.checked; draw(); } }),
-        `Show the ${hiddenSets} paid paper sets (JEE27-001 …)`),
+        `Show the ${hiddenSets} paid paper sets (JEE27-001 …, NEET27-001 …)`),
       shown.length ? h('div', { class: 'table-wrap' }, h('table', {},
         h('thead', {}, h('tr', {}, ['Examination', 'Window', 'Duration', 'Questions', 'Attempts', 'Access', 'Status', 'Results', ''].map((t) => h('th', {}, t)))),
         h('tbody', {}, shown.map((e) => h('tr', {},
           h('td', {}, h('b', {}, e.name), e.paper_code ? h('div', {}, badge(e.paper_code, 'blue')) : null),
           h('td', {}, fmtDate(e.start_at), h('div', { class: 'muted' }, 'to ' + fmtDate(e.end_at))),
           h('td', {}, `${e.duration_minutes} min`, h('div', { class: 'muted' }, `${e.compensatory_minutes} min comp.`)),
-          h('td', { class: 'num' }, e.question_count || (e.paper_code ? '75*' : 0)),
+          h('td', { class: 'num' }, e.question_count || (e.paper_code ? `${seriesOf(e.paper_code)?.questions ?? '?'}*` : 0)),
           h('td', { class: 'num' }, e.attempt_count),
           h('td', {}, e.is_paid ? badge('Paid paper', 'warn') : e.assign_all ? badge('All students') : badge('Assigned')),
           h('td', {}, examStatus(e)),
@@ -137,9 +138,11 @@ export async function examDetail(root, { params, navigate }) {
   function draw() { if (tab === 'questions') drawQuestions(); else drawStudents(); }
 
   function drawQuestions() {
-    const target = (exam.mcq_per_subject + exam.numerical_per_subject) * 3;
-    const counts = SUBJECTS.map((s) => {
+    const series = seriesOf(exam.paper_code);
+    const target = series?.questions ?? (exam.mcq_per_subject + exam.numerical_per_subject) * 3;
+    const counts = (series?.subjects ?? ALL_SUBJECTS.filter((s) => SUBJECTS.includes(s) || selected.some((x) => x.subject === s))).map((s) => {
       const mine = selected.filter((x) => x.subject === s);
+      if (series?.id === 'neet' || !SUBJECTS.includes(s)) return `${SUBJECT_LABEL[s]}: ${mine.length} questions`;
       return `${SUBJECT_LABEL[s]}: ${mine.filter((x) => x.section === 'A').length}/${exam.mcq_per_subject} MCQ, ${mine.filter((x) => x.section === 'B').length}/${exam.numerical_per_subject} numerical`;
     });
     const picker = h('div');
@@ -164,7 +167,7 @@ export async function examDetail(root, { params, navigate }) {
           h('td', {}, h('div', { class: 'clip' }, q.content)), h('td', {}, q.chapter), h('td', {}, q.difficulty)))))) : emptyState('No visible questions of this kind in the bank.'));
     };
     const renumber = () => {
-      for (const s of SUBJECTS) for (const sec of ['A', 'B']) selected.filter((x) => x.subject === s && x.section === sec).forEach((x, i) => { x.position = i + 1; });
+      for (const s of ALL_SUBJECTS) for (const sec of ['A', 'B']) selected.filter((x) => x.subject === s && x.section === sec).forEach((x, i) => { x.position = i + 1; });
     };
     const dirty = h('button', { class: 'btn btn-accent', hidden: true, onclick: async () => {
       try { await api.admin.setExamQuestions(exam.id, selected); toast('Question selection saved', 'ok'); dirty.hidden = true; drawHead(); }
@@ -178,14 +181,15 @@ export async function examDetail(root, { params, navigate }) {
         h('h3', {}, `Selected: ${selected.length} of ${target} (pattern)`),
         h('ul', {}, counts.map((c) => h('li', {}, c))),
         h('div', { class: 'toolbar' },
-          h('button', { class: 'btn btn-primary', disabled: locked, onclick: async () => {
+          // Auto-fill picks a JEE paper, so it is not offered for a NEET set.
+          series?.id === 'neet' ? null : h('button', { class: 'btn btn-primary', disabled: locked, onclick: async () => {
             if (!(await confirmDialog('Auto-fill paper', `Replace the selection with random visible questions: ${exam.mcq_per_subject} MCQ + ${exam.numerical_per_subject} numerical per subject?`))) return;
             try { const n = await api.admin.autofillExam(exam.id); selected = await api.admin.getExamQuestions(exam.id); toast(`${n} questions selected`, 'ok'); drawHead(); draw(); }
             catch (e) { toast(errorText(e), 'error'); }
           } }, 'Auto-fill to JEE pattern'), dirty)),
       h('div', { class: 'card' }, h('h3', {}, 'Pick questions manually'),
         h('div', { class: 'filters' },
-          select(SUBJECTS.map((s) => [s, SUBJECT_LABEL[s]]), filt.subject, { onchange: (e) => { filt.subject = e.target.value; drawPicker(); } }),
+          select(ALL_SUBJECTS.map((s) => [s, SUBJECT_LABEL[s]]), filt.subject, { onchange: (e) => { filt.subject = e.target.value; drawPicker(); } }),
           select([['mcq', 'Section A — MCQ'], ['numerical', 'Section B — Numerical']], filt.qtype, { onchange: (e) => { filt.qtype = e.target.value; drawPicker(); } }),
           h('input', { type: 'search', placeholder: 'Search…', oninput: (e) => { filt.q = e.target.value.toLowerCase(); drawPicker(); } })),
         picker),

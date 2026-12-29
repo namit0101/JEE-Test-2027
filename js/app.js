@@ -46,7 +46,9 @@ const routes = [
   ['/tests', () => import('./views/student/tests.js').then((m) => m.default), { role: 'student' }],
   ['/tests/:exam', () => import('./views/student/tests.js').then((m) => m.examTests), { role: 'student' }],
   ['/student', () => import('./views/student/home.js').then((m) => m.default), { role: 'student' }],
+  ['/student/neet', () => import('./views/student/home.js').then((m) => m.neet), { role: 'student' }],
   ['/student/papers', () => import('./views/student/home.js').then((m) => m.papers), { role: 'student' }],
+  ['/student/papers/:series', () => import('./views/student/home.js').then((m) => m.papers), { role: 'student' }],
   ['/student/plans', () => import('./views/student/plans.js').then((m) => m.default), { role: 'student' }],
   ['/student/history', () => import('./views/student/home.js').then((m) => m.history), { role: 'student' }],
   ['/student/profile', () => import('./views/student/plans.js').then((m) => m.profile), { role: 'student' }],
@@ -63,7 +65,7 @@ const ADMIN_NAV = [
 ];
 // Labels are read when the header is drawn, so they follow the chosen language.
 const STUDENT_NAV = () => [
-  ['/home', t('nav.home')], ['/boards', t('nav.boards')], ['/tests', t('nav.tests')], ['/student', 'JEE Main'], ['/student/papers', 'Question Papers'], ['/student/plans', 'Plans'],
+  ['/home', t('nav.home')], ['/boards', t('nav.boards')], ['/tests', t('nav.tests')], ['/student', 'JEE Main'], ['/student/neet', 'NEET'], ['/student/papers', 'Question Papers'], ['/student/plans', 'Plans'],
   ['/student/history', 'History'], ['/student/profile', 'Profile'], ['/contact', 'Contact'],
 ];
 

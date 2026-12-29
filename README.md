@@ -21,7 +21,7 @@ A browser-based computer-based-test (CBT) platform for JEE Main 2027 Paper 1 pra
 
 **Student**
 - Self-registration, sign in, forgot / reset password, change password.
-- 100 full-length paper sets (`JEE27-001` … `JEE27-100`) plus any exams the admin creates.
+- 100 JEE Main sets (`JEE27-001` … `JEE27-100`) and 100 NEET sets (`NEET27-001` … `NEET27-100`: 180 MCQs, 720 marks, following the last pattern published by NTA; not claimed as the 2027 pattern), plus any exams the admin creates.
 - Plans: 5 papers for ₹100, or unlimited papers for ₹500. A credit is used only the first time a paper is started.
 - Exam screen in the real CBT style: one combined timer taken from the **server clock** (a page refresh or a wrong PC clock does not reset it), a question palette with the 5 standard statuses, Save & Next, Mark for Review, Clear, Previous / Next, numeric keypad, keyboard shortcuts, full screen.
 - Answers auto-save. If the internet drops, they wait in the browser and are sent when it returns. Coming back to a paper opens it **at the same question**.
@@ -80,7 +80,7 @@ Your own demo data is backed up before the tests run and restored afterwards.
 
 ### 3.1 Create the project
 1. Create a project at https://supabase.com.
-2. In **SQL Editor**, run `supabase/migrations/20261227000001_schema.sql`, then `supabase/migrations/20261227000002_upi_payments.sql`, then `supabase/migrations/20261228000003_study_profile.sql` (in that order). 000003 adds the language and study details (Phase 1 of the science app). It only adds tables and columns, and it is safe to run again.
+2. In **SQL Editor**, run `supabase/migrations/20261227000001_schema.sql`, then `supabase/migrations/20261227000002_upi_payments.sql`, then `supabase/migrations/20261228000003_study_profile.sql` (in that order). 000003 adds the language and study details (Phase 1 of the science app). It only adds tables and columns, and it is safe to run again. Last, run `supabase/migrations/20261229000004_neet.sql` on its own. It adds Biology, which the NEET sets need.
    With the Supabase CLI you can instead run `supabase link` and then `supabase db push`.
 3. **Authentication → URL configuration**: set the Site URL to your live address (for example `https://your-app.vercel.app`). Add `https://your-app.vercel.app/#/reset-password` to the redirect URLs.
 4. **Authentication → Providers → Email**: keep "Confirm email" on for real use.
@@ -143,7 +143,7 @@ Set `RAZORPAY_ENABLED: true` in `js/config.js` after the steps below.
 5. Switch to live keys only after KYC is approved and you have tested a full payment.
 
 ### 3.7 Load the 100 paper sets
-Sign in as admin → **JEE 2027 Answer** → **Import paper sets to Supabase**. Enter a secret **paper key** of at least 12 characters and pick the range (1–100).
+Sign in as admin → **JEE 2027 Answer** → choose the **JEE Main** or **NEET** tab → **Import paper sets to Supabase** (do each one). Enter a secret **paper key** of at least 12 characters and pick the range (1–100).
 
 The question generator is public code, so **the secret key is what makes your answer keys private**. Without it, nobody can recreate your papers. The key is never stored, so keep it somewhere safe (a password manager). You only need it again to import more sets in exactly the same form.
 

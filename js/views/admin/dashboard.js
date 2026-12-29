@@ -1,6 +1,6 @@
 import { api } from '../../api/index.js';
 import { h, mount, emptyState } from '../../lib/dom.js';
-import { SUBJECTS, SUBJECT_LABEL, percentage } from '../../lib/scoring.js';
+import { ALL_SUBJECTS as SUBJECTS, SUBJECT_LABEL, percentage } from '../../lib/scoring.js';
 import { donut, legend, columns, COLORS, SUBJECT_COLOR } from '../../lib/charts.js';
 
 const stat = (icon, label, value, sub) => h('div', { class: 'stat stat-icon' }, h('span', { class: 'ico', 'aria-hidden': 'true' }, icon),

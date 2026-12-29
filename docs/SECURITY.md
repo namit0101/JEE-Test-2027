@@ -34,6 +34,8 @@ One planned exception: the free **chapter tests** (`js/content/tests/`) contain 
 ## Paper sets
 The generator code is public, so each set is salted with a secret **paper key** that the admin types in when importing. The key is never saved anywhere. Without it, the public code cannot reproduce your answer keys. The demo uses a fixed public key, so **demo papers are not secret**.
 
+NEET sets (`js/lib/neet/`) work the same way and use the same admin-only answer page and row-level security. Their random numbers start from a 128-bit seed. The older JEE sets use a 32-bit seed, which is weaker: someone with one JEE paper could in theory try every seed for other papers. Use a long paper key, and never reuse the demo key.
+
 ## Payments
 - The amount comes from the `plans` table on the server, never from the browser.
 - Payments are verified with Razorpay's HMAC-SHA256 signature using a constant-time comparison, both on the checkout callback and on the webhook.

@@ -147,7 +147,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border: 1px soli
   .cbt-question { margin: 10px; padding: 16px; }
   .cbt-side { margin: 0 10px; }
   .cbt-progress { display: none; }
-  .btn-glass, .kbd-hint { display: none; }
+  body.cbt-mode .btn-glass, .kbd-hint { display: none; }
 }
 
 @media (max-width: 900px) {

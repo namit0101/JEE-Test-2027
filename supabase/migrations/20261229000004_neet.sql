@@ -1,0 +1,18 @@
+-- =====================================================================
+-- NEET paper sets: adds Biology as a subject.
+-- ADD-ONLY: nothing is dropped, renamed or replaced. Run after 000001-000003,
+-- on its own (not in the same run as other SQL), because PostgreSQL cannot use
+-- a new enum value in the transaction that adds it.
+--
+-- No function needs to change:
+--  * scoring groups by whatever subjects a paper has;
+--  * the paper, summary and result functions sort by
+--    array_position(array['physics','chemistry','mathematics'], subject). Biology is
+--    not in that list, so it gets NULL, and NULLs sort last: Physics, Chemistry, Biology;
+--  * the row-level security rules are per table, so biology questions and answer keys
+--    are private from students exactly like the other subjects.
+--
+-- After this, the admin imports the NEET sets with the secret paper key
+-- (Answers page > NEET > Import paper sets).
+-- =====================================================================
+alter type public.subject_code add value if not exists 'biology';

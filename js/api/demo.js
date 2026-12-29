@@ -4,11 +4,13 @@
 // before a Supabase project exists. It is NOT secure: anyone with the browser
 // can read localStorage. Production must use the Supabase backend.
 import { SEED_QUESTIONS, SEED_USERS, SEED_LOOKUPS } from './demo-seed.js';
-import { scoreAttempt, gradeResponse, rankResults, percentage, SUBJECTS } from '../lib/scoring.js';
-import { generatePaper, paperCode, setNoFromCode, SET_COUNT, DEMO_SALT } from '../lib/papers.js';
+import { scoreAttempt, gradeResponse, rankResults, percentage, SUBJECTS, ALL_SUBJECTS } from '../lib/scoring.js';
+import { DEMO_SALT } from '../lib/papers.js';
+import { paperByCode } from '../lib/paper-sets.js';
+import { SERIES, codeIn, seriesOf, setName, setDescription, setInstructions } from '../lib/series.js';
 import { validateStudyProfile, hasStudyInput, STUDY_FIELDS, STUDY_ERRORS } from '../lib/study-profile.js';
 
-const DB_KEY = 'jee2027-demo-db-v4';
+const DB_KEY = 'jee2027-demo-db-v5';
 const PLANS = [
   { code: 'PACK5', name: '5 Question Papers', price_paise: 10000, paper_credits: 5, is_active: true, sort_order: 1 },
   { code: 'UNLIMITED', name: 'Unlimited Question Papers', price_paise: 50000, paper_credits: null, is_active: true, sort_order: 2 },
@@ -19,7 +21,7 @@ const nowIso = () => new Date().toISOString();
 const clone = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
 const fail = (msg) => { throw new Error(msg); };
 const delay = (v) => new Promise((r) => setTimeout(() => r(clone(v)), 60));
-const SUBJECT_ORDER = (s) => SUBJECTS.indexOf(s);
+const SUBJECT_ORDER = (s) => ALL_SUBJECTS.indexOf(s);
 // Study details on a profile that has none yet (old JEE-only students).
 const EMPTY_STUDY = { preferred_language: 'en', country_code: 'IN', state_code: null, board_code: null, class_level: null,
   subject_combo: null, study_medium: null, academic_year: null, study_profile_updated_at: null };
@@ -51,15 +53,15 @@ function seed() {
       exam_questions.push({ exam_id: exam.id, question_id: q.id, subject: s, section: q.qtype === 'mcq' ? 'A' : 'B', position: q.qtype === 'mcq' ? ++a : ++b });
     }
   }
-  // 100 paid paper sets. Their questions are generated when first needed,
+  // 100 JEE and 100 NEET paid paper sets. Their questions are generated when first needed,
   // which keeps the browser's storage small.
-  const sets = Array.from({ length: SET_COUNT }, (_, i) => ({
-    id: uid(), name: `JEE Main 2027 — Paper Set ${paperCode(i + 1)}`, paper_code: paperCode(i + 1),
-    description: 'Full-length practice paper (75 questions, 300 marks).', instructions: defaultInstructions(),
-    duration_minutes: 180, compensatory_minutes: 240, start_at: exam.start_at, end_at: new Date(Date.now() + 400 * day).toISOString(),
+  const sets = Object.values(SERIES).flatMap((s) => Array.from({ length: s.count }, (_, i) => codeIn(s, i + 1)).map((code) => ({
+    id: uid(), name: setName(s, code), paper_code: code,
+    description: setDescription(s), instructions: setInstructions(s),
+    duration_minutes: s.minutes, compensatory_minutes: 240, start_at: exam.start_at, end_at: new Date(Date.now() + 400 * day).toISOString(),
     is_published: true, results_published: true, show_solutions: true, assign_all: false, is_paid: true,
-    mcq_per_subject: 20, numerical_per_subject: 5, created_by: admin.id, created_at: t, updated_at: t,
-  }));
+    mcq_per_subject: s.mcq, numerical_per_subject: s.numerical, created_by: admin.id, created_at: t, updated_at: t,
+  })));
   return {
     users, questions, exams: [exam, ...sets], exam_questions, assignments: [], attempts: [], responses: [], audit: [],
     plans: PLANS, payments: [], unlocks: [], seq: users.length, lookups: clone(SEED_LOOKUPS),
@@ -104,7 +106,7 @@ export function createDemoApi() {
   /** Put a paper set's generated questions into the bank on first use. */
   function ensureSetImported(e) {
     if (!e.paper_code || db.exam_questions.some((x) => x.exam_id === e.id)) return;
-    const paper = generatePaper(setNoFromCode(e.paper_code), { salt: DEMO_SALT });
+    const paper = paperByCode(e.paper_code, { salt: DEMO_SALT });
     for (const q of paper.questions) {
       const row = { id: uid(), image_url: null, solution_image_url: null, is_active: true, created_by: null,
         created_at: nowIso(), updated_at: nowIso(), subject: q.subject, chapter: q.chapter, topic: q.topic,
@@ -219,7 +221,7 @@ export function createDemoApi() {
         const sub = db.attempts.filter((a) => a.status === 'submitted');
         const avg = (xs) => (xs.length ? Math.round((xs.reduce((s, x) => s + x, 0) / xs.length) * 100) / 100 : null);
         const subjectAverage = {};
-        for (const s of SUBJECTS) {
+        for (const s of ALL_SUBJECTS) {
           const vals = sub.map((a) => a.subject_scores?.[s]?.score).filter((v) => v !== undefined);
           if (vals.length) subjectAverage[s] = avg(vals);
         }
@@ -414,13 +416,12 @@ export function createDemoApi() {
       },
       async paperAnswers(code) {
         requireAdmin();
-        const n = setNoFromCode(code) || fail('Unknown paper code');
-        return generatePaper(n, { salt: DEMO_SALT }).questions;
+        return paperByCode(code, { salt: DEMO_SALT }).questions;
       },
       async importedPaperCodes() { requireAdmin(); return db.exams.filter((e) => e.paper_code).map((e) => e.paper_code); },
-      async importPaperSets({ onProgress, from, to }) {
+      async importPaperSets({ series = 'jee', onProgress, from, to }) {
         requireAdmin();
-        for (let n = from; n <= to; n++) onProgress?.(n - from + 1, to - from + 1, paperCode(n), 'skipped');
+        for (let n = from; n <= to; n++) onProgress?.(n - from + 1, to - from + 1, codeIn(SERIES[series], n), 'skipped');
       },
 
       async examResults(examId) { requireAdmin(); db.attempts.forEach(expireIfDue); return delay(resultRows(examId)); },
@@ -464,7 +465,7 @@ export function createDemoApi() {
             id: e.id, name: e.name, description: e.description, instructions: e.instructions,
             start_at: e.start_at, end_at: e.end_at,
             duration_minutes: u.compensatory_time ? e.compensatory_minutes : e.duration_minutes,
-            question_count: e.paper_code ? 75 : db.exam_questions.filter((x) => x.exam_id === e.id).length,
+            question_count: seriesOf(e.paper_code)?.questions ?? db.exam_questions.filter((x) => x.exam_id === e.id).length,
             results_published: e.results_published,
             is_paid: !!e.is_paid, paper_code: e.paper_code || null,
             unlocked: db.unlocks.some((x) => x.exam_id === e.id && x.student_id === u.id),
@@ -621,7 +622,7 @@ export function createDemoApi() {
 }
 
 function validateQuestion(q) {
-  if (!['physics', 'chemistry', 'mathematics'].includes(q.subject)) fail('Choose a subject');
+  if (!ALL_SUBJECTS.includes(q.subject)) fail('Choose a subject');
   if (!String(q.content || '').trim()) fail('Question text is required');
   if (q.qtype === 'mcq') {
     if (!Array.isArray(q.options) || q.options.length !== 4 || q.options.some((o) => !String(o).trim())) fail('MCQ needs four options');

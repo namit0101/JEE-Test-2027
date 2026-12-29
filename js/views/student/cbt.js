@@ -9,7 +9,7 @@ import { h, mount, toast, errorText, confirmDialog, loading } from '../../lib/do
 import { rich, questionImage } from '../../lib/rich.js';
 import { createServerClock, remainingMs, formatHMS } from '../../lib/timer.js';
 import { STATUS, STATUS_LABEL, statusOf, countStatuses } from '../../lib/palette.js';
-import { SUBJECTS, SUBJECT_LABEL, parseNumeric, isAnswered } from '../../lib/scoring.js';
+import { ALL_SUBJECTS as SUBJECTS, SUBJECT_LABEL, parseNumeric, isAnswered } from '../../lib/scoring.js';
 
 const pendingKey = (id) => `jee2027-pending-${id}`;
 

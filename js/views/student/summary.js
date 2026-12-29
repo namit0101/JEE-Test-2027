@@ -4,8 +4,9 @@
 import { api } from '../../api/index.js';
 import { h, mount, badge, fmtDate, emptyState } from '../../lib/dom.js';
 import { STATUS, STATUS_LABEL, statusOf } from '../../lib/palette.js';
-import { SUBJECTS, SUBJECT_LABEL, isAnswered } from '../../lib/scoring.js';
+import { ALL_SUBJECTS as SUBJECTS, SUBJECT_LABEL, isAnswered } from '../../lib/scoring.js';
 import { rich } from '../../lib/rich.js';
+import { seriesOfExam } from '../../lib/series.js';
 
 export default async function summary(root, { params, navigate }) {
   const s = await api.student.attemptSummary(params.id);
@@ -51,7 +52,7 @@ export default async function summary(root, { params, navigate }) {
 
   mount(root,
     h('div', { class: 'page-head' },
-      h('div', {}, h('a', { href: '#/student' }, '‹ Dashboard'), h('h1', {}, 'Examination summary'),
+      h('div', {}, h('a', { href: `#${seriesOfExam(s.exam).home}` }, '‹ Dashboard'), h('h1', {}, 'Examination summary'),
         h('p', {}, `${s.exam.name}${s.exam.paper_code ? ` (${s.exam.paper_code})` : ''} · submitted ${fmtDate(s.submitted_at)}${s.auto_submitted ? ' automatically when time ran out' : ''}`)),
       h('div', { class: 'toolbar' },
         s.results_published ? h('button', { class: 'btn btn-primary', onclick: () => navigate(`/student/result/${params.id}`) }, 'View result & solutions') : badge('Result not published yet', 'warn'),

@@ -20,6 +20,26 @@ const FILES = {
 };
 export const COURSE_KEYS = Object.keys(FILES);
 
+// Full notes, one file per course, loaded only when a chapter is opened: { chapterNo: [{ title, text, examples, pictures }] }.
+const NOTES = {
+  'science-10': () => import('../content/notes/science-10.js'),
+  'mathematics-10': () => import('../content/notes/mathematics-10.js'),
+  'physics-11': () => import('../content/notes/physics-11.js'),
+  'chemistry-11': () => import('../content/notes/chemistry-11.js'),
+  'mathematics-11': () => import('../content/notes/mathematics-11.js'),
+  'biology-11': () => import('../content/notes/biology-11.js'),
+  'physics-12': () => import('../content/notes/physics-12.js'),
+  'chemistry-12': () => import('../content/notes/chemistry-12.js'),
+  'mathematics-12': () => import('../content/notes/mathematics-12.js'),
+  'biology-12': () => import('../content/notes/biology-12.js'),
+};
+
+/** The full notes of a course, or null when there are none. */
+export async function loadNotes(subject, classLevel) {
+  const key = `${subject}-${classLevel}`;
+  return Object.hasOwn(NOTES, key) ? (await NOTES[key]()).default : null;
+}
+
 export const hasContent = (boardCode) => Object.hasOwn(CONTENT, String(boardCode));
 
 /** Loads one course, or null when there is none. */

@@ -2,6 +2,7 @@
 import { api } from '../../api/index.js';
 import { h, mount, toast, errorText, emptyState, badge } from '../../lib/dom.js';
 import { STATUS, STATUS_LABEL } from '../../lib/palette.js';
+import { seriesOfExam } from '../../lib/series.js';
 
 export default async function instructions(root, { params, navigate, profile }) {
   const [exams, account] = await Promise.all([api.student.myExams(), api.student.account()]);
@@ -31,7 +32,7 @@ export default async function instructions(root, { params, navigate, profile }) 
     .map((s, i) => h('li', { style: { display: 'flex', gap: '10px', alignItems: 'center', margin: '6px 0' } }, h('span', { class: `pq small ${s}` }, i + 1), STATUS_LABEL[s]));
 
   mount(root,
-    h('div', { class: 'page-head' }, h('div', {}, h('a', { href: '#/student' }, '‹ Dashboard'), h('h1', {}, e.name),
+    h('div', { class: 'page-head' }, h('div', {}, h('a', { href: `#${seriesOfExam(e).home}` }, '‹ Dashboard'), h('h1', {}, e.name),
       h('p', {}, `${e.question_count} questions · ${e.duration_minutes} minutes · Candidate: ${profile.full_name} (${profile.student_code || '—'})`)),
       e.paper_code ? badge(e.paper_code, 'blue') : null),
     h('div', { class: 'grid grid-2' },
@@ -47,7 +48,7 @@ export default async function instructions(root, { params, navigate, profile }) 
           h('li', {}, h('b', {}, 'Save & Next'), ' — saves your answer and goes to the next question.'),
           h('li', {}, h('b', {}, 'Mark for Review & Next'), ' — flags the question to revisit. If it has an answer, that answer is still evaluated.'),
           h('li', {}, h('b', {}, 'Clear Response'), ' — removes your answer to the current question.'),
-          h('li', {}, h('b', {}, 'Section B'), ' — type a numerical value (integers or decimals, negatives allowed).')))),
+          seriesOfExam(e).numerical ? h('li', {}, h('b', {}, 'Section B'), ' — type a numerical value (integers or decimals, negatives allowed).') : null))),
     h('div', { class: 'card' },
       h('label', { class: 'check', for: 'agree' }, agree, 'I have read and understood the instructions. I will not use unfair means.'),
       willSpend ? h('p', { class: 'muted' }, `Starting this paper uses 1 of your ${account.entitlement.credits} paper credit(s).`) : null,

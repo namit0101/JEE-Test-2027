@@ -3,7 +3,8 @@
 // (supabase/migrations: _finalize_attempt) and follows the same rules.
 
 export const SUBJECTS = ['physics', 'chemistry', 'mathematics'];
-export const SUBJECT_LABEL = { physics: 'Physics', chemistry: 'Chemistry', mathematics: 'Mathematics' };
+export const ALL_SUBJECTS = [...SUBJECTS, 'biology']; // JEE papers use the first three; NEET papers use Biology, not Mathematics
+export const SUBJECT_LABEL = { physics: 'Physics', chemistry: 'Chemistry', mathematics: 'Mathematics', biology: 'Biology' };
 
 /** Parse a numerical-answer string. Returns a finite number or null. */
 export function parseNumeric(value) {

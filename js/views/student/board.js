@@ -6,7 +6,7 @@ import { rich } from '../../lib/rich.js';
 import { t, getLang } from '../../lib/i18n.js';
 import { videoLink } from '../../lib/videos.js';
 import { loadTests, TEST_MINUTES } from '../../lib/practice.js';
-import { CONTENT, boardStudyState, subjectsOf, loadCourse, chaptersOf, findChapter } from '../../lib/board-study.js';
+import { CONTENT, boardStudyState, subjectsOf, loadCourse, loadNotes, chaptersOf, findChapter } from '../../lib/board-study.js';
 
 export const subjectName = (s) => t(`subj.${s}`);
 export const back = (href, label) => h('p', { class: 'crumb' }, h('a', { href: '#' + href }, `← ${label}`));
@@ -109,7 +109,10 @@ export async function chapter(root, { profile, params }) {
   if (!found) return notFound(root, list, subjectName(course.subject));
   const { chapter: c, prev, next } = found;
   const video = videoLink(course.subject, course.class_level, c);
-  const test = (await loadTests(course.subject, course.class_level))?.[c.no];
+  const [tests, full] = await Promise.all([loadTests(course.subject, course.class_level), loadNotes(course.subject, course.class_level)]);
+  const test = tests?.[c.no];
+  const parts = full?.[c.no] || [];
+  const box = (label, x, cls = '') => h('div', { class: `bs-box ${cls}` }, h('b', {}, label), rich(x));
   const step = (x, cls, label) => (x ? h('a', { class: `btn ${cls}`, href: `#${list}/${x.no}` }, label) : h('span'));
   mount(root, back(list, subjectName(course.subject)),
     head(`${c.no}. ${c.name}`, [classLine(p), subjectName(course.subject), c.unit].filter(Boolean).join(' · ')),
@@ -119,6 +122,11 @@ export async function chapter(root, { profile, params }) {
     h('div', { class: 'card' }, h('h2', {}, t('bs.topics')), h('ul', {}, c.topics.map((x) => h('li', {}, x))),
       c.name_source === 'ncert' ? h('p', { class: 'muted small', 'data-test': 'name-note' }, t('bs.name_note')) : null,
       sourceLine(course)),
+    parts.length ? h('div', { class: 'card', 'data-test': 'full-notes' }, h('h2', {}, t('bs.explain')),
+      parts.map((x) => h('section', { class: 'bs-part' }, rich(x.title, 'h3'),
+        x.text.map((y) => rich(y)),
+        x.examples.map((y) => box(t('bs.example'), y)),
+        x.pictures.map((y) => box(t('bs.picture'), y, 'bs-picture'))))) : null,
     h('div', { class: 'card' }, h('h2', {}, t('bs.notes')), h('ul', { class: 'bs-notes' }, c.notes.map((x) => h('li', {}, x)))),
     c.formulas.length ? h('div', { class: 'card' }, h('h2', {}, t('bs.formulas')),
       h('div', { class: 'bs-formulas' }, c.formulas.map((f) => h('div', { class: 'bs-formula' }, rich(f.label, 'div', 'bs-label'), rich(f.tex, 'div', 'bs-tex'))))) : null,

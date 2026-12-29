@@ -1,7 +1,7 @@
 // Results management: per-exam results, rankings, response review, CSV export, publish/hide.
 import { api } from '../../api/index.js';
 import { h, mount, modal, toast, errorText, badge, fmtDate, emptyState } from '../../lib/dom.js';
-import { SUBJECTS, SUBJECT_LABEL } from '../../lib/scoring.js';
+import { SUBJECTS as JEE_SUBJECTS, ALL_SUBJECTS, SUBJECT_LABEL } from '../../lib/scoring.js';
 import { toCSV, downloadCSV } from '../../lib/csv.js';
 import { rich } from '../../lib/rich.js';
 import { examStatus } from './exams.js';
@@ -36,6 +36,10 @@ export async function examResults(root, { params }) {
       toast(exam.results_published ? 'Results published to students' : 'Results hidden from students', 'ok');
     } catch (e) { toast(errorText(e), 'error'); }
   } }, exam.results_published ? 'Hide results' : 'Publish results');
+
+  // The subjects this paper really has (a paper nobody has finished shows the JEE three).
+  const found = ALL_SUBJECTS.filter((s) => rows.some((r) => r.subject_scores?.[s]));
+  const SUBJECTS = found.length ? found : JEE_SUBJECTS;
 
   const exportCSV = () => {
     const cols = [

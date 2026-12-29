@@ -1,15 +1,19 @@
-// "JEE 2027 Answer" tab: answer + full method for every question, by question-paper code.
-// Admin only (answer keys). Also imports the 100 paper sets into Supabase with the secret paper key.
+// "JEE 2027 Answer" tab, with a NEET switch: answer + full method for every question, by question-paper code.
+// Admin only (answer keys). Also imports the paper sets into Supabase with the secret paper key.
 import { api, IS_DEMO } from '../../api/index.js';
 import { h, mount, field, toast, errorText, badge, emptyState, loading, select } from '../../lib/dom.js';
 import { rich } from '../../lib/rich.js';
-import { SUBJECTS, SUBJECT_LABEL } from '../../lib/scoring.js';
+import { SUBJECT_LABEL } from '../../lib/scoring.js';
+import { SERIES, seriesOf, codeIn, numberIn } from '../../lib/series.js';
 
 export default async function answers(root, { params, navigate }) {
-  const { allPaperCodes, generatePaper, setNoFromCode, SET_COUNT } = await import('../../lib/papers.js');
-  const codes = allPaperCodes();
-  const code = params.code && setNoFromCode(params.code) ? params.code.toUpperCase() : codes[0];
-  const imported = new Set(await api.admin.importedPaperCodes());
+  const { paperByCode } = await import('../../lib/paper-sets.js');
+  const series = seriesOf(params.code) || SERIES.jee;
+  const SUBJECTS = series.subjects, SET_COUNT = series.count;
+  const codes = Array.from({ length: SET_COUNT }, (_, i) => codeIn(series, i + 1));
+  const code = codes[(numberIn(series, params.code) || 1) - 1];
+  const no = numberIn(series, code);
+  const imported = new Set((await api.admin.importedPaperCodes()).filter((c) => seriesOf(c) === series));
   let subject = 'all';
   let previewKey = ''; // Supabase mode: generate a not-yet-imported set locally with the secret key (never stored)
 
@@ -27,7 +31,7 @@ export default async function answers(root, { params, navigate }) {
     try {
       if (IS_DEMO) questions = await api.admin.paperAnswers(code);
       else if (imported.has(code)) questions = await api.admin.paperAnswers(code);
-      else if (previewKey) questions = generatePaper(setNoFromCode(code), { salt: previewKey }).questions;
+      else if (previewKey) questions = paperByCode(code, { salt: previewKey }).questions;
       else questions = null;
       draw();
     } catch (e) { mount(out, h('p', { class: 'form-error' }, errorText(e))); }
@@ -44,13 +48,13 @@ export default async function answers(root, { params, navigate }) {
     const byNumber = new Map(sorted.map((q, i) => [q, i + 1]));
     const keyTable = h('div', { class: 'card' }, h('h3', {}, `Quick answer key — ${code}`),
       h('div', { class: 'table-wrap' }, h('table', {},
-        h('thead', {}, h('tr', {}, h('th', {}, 'Subject'), h('th', {}, 'Section A (MCQ) answers'), h('th', {}, 'Section B (numerical) answers'))),
+        h('thead', {}, h('tr', {}, h('th', {}, 'Subject'), h('th', {}, 'Section A (MCQ) answers'), series.numerical ? h('th', {}, 'Section B (numerical) answers') : null)),
         h('tbody', {}, SUBJECTS.filter((s) => subject === 'all' || s === subject).map((s) => {
           const qs = sorted.filter((q) => q.subject === s);
           const keyOf = (q) => (q.qtype === 'mcq' ? 'ABCD'[q.correct_option] : String(q.correct_numeric));
           return h('tr', {}, h('td', {}, h('b', { class: `subject-${s}` }, SUBJECT_LABEL[s])),
             h('td', {}, qs.filter((q) => q.section === 'A').map((q) => `Q${byNumber.get(q)}: ${keyOf(q)}`).join('   ')),
-            h('td', {}, qs.filter((q) => q.section === 'B').map((q) => `Q${byNumber.get(q)}: ${keyOf(q)}`).join('   ')));
+            series.numerical ? h('td', {}, qs.filter((q) => q.section === 'B').map((q) => `Q${byNumber.get(q)}: ${keyOf(q)}`).join('   ')) : null);
         })))));
     mount(out, keyTable,
       shown.map((q) => h('div', { class: 'answer-key-item' },
@@ -73,7 +77,8 @@ export default async function answers(root, { params, navigate }) {
     const to = h('input', { type: 'number', min: 1, max: SET_COUNT, value: SET_COUNT });
     const publish = h('input', { type: 'checkbox', checked: true });
     mount(keyArea, h('details', { class: 'card no-print', open: imported.size === 0 },
-      h('summary', {}, h('b', {}, `Import paper sets into the database (${imported.size} of ${SET_COUNT} imported)`)),
+      h('summary', {}, h('b', {}, `Import ${series.label} paper sets into the database (${imported.size} of ${SET_COUNT} imported)`)),
+      series.id === 'neet' ? h('p', { class: 'note-dark' }, 'First run supabase/migrations/20261229000004_neet.sql in Supabase. Without it the import stops, because Biology is not a subject yet.') : null,
       h('p', { class: 'muted' }, 'The generator code is public, so every set is made from your secret paper key. Keep the key private and use the same key every time (store it in a password manager). It is never saved by this app.'),
       h('div', { class: 'form-grid' },
         field('Secret paper key (min. 12 characters)', keyInput),
@@ -86,7 +91,7 @@ export default async function answers(root, { params, navigate }) {
           if (!(a >= 1 && b <= SET_COUNT && a <= b)) { toast('Choose a valid range 1–100', 'error'); return; }
           e.target.disabled = true; progress.hidden = false;
           try {
-            await api.admin.importPaperSets({ salt: keyInput.value, from: a, to: b, publish: publish.checked,
+            await api.admin.importPaperSets({ series: series.id, salt: keyInput.value, from: a, to: b, publish: publish.checked,
               onProgress: (n, total, c, what) => { progress.firstChild.style.width = `${(n / total) * 100}%`; status.textContent = `${c}: ${what} (${n}/${total})`; } });
             toast('Paper sets imported', 'ok');
             navigate(`/admin/answers/${code}`);
@@ -99,11 +104,13 @@ export default async function answers(root, { params, navigate }) {
 
   mount(root,
     h('div', { class: 'page-head' },
-      h('div', {}, h('h1', {}, 'JEE 2027 Answer'), h('p', {}, `Answer and full method for every question, by question-paper code (${SET_COUNT} sets × Physics, Chemistry, Mathematics). Admin only.`)),
+      h('div', {}, h('h1', {}, `${series.id === 'neet' ? 'NEET' : 'JEE'} 2027 Answer`), h('p', {}, `Answer and full method for every question, by question-paper code (${SET_COUNT} sets × ${SUBJECTS.map((s) => SUBJECT_LABEL[s]).join(', ')}). Admin only.`)),
       h('div', { class: 'toolbar no-print' }, codeSel, subjSel,
-        h('button', { class: 'btn', disabled: setNoFromCode(code) === 1, onclick: () => navigate(`/admin/answers/${codes[setNoFromCode(code) - 2]}`) }, '‹ Prev'),
-        h('button', { class: 'btn', disabled: setNoFromCode(code) === SET_COUNT, onclick: () => navigate(`/admin/answers/${codes[setNoFromCode(code)]}`) }, 'Next ›'),
+        h('button', { class: 'btn', disabled: no === 1, onclick: () => navigate(`/admin/answers/${codes[no - 2]}`) }, '‹ Prev'),
+        h('button', { class: 'btn', disabled: no === SET_COUNT, onclick: () => navigate(`/admin/answers/${codes[no]}`) }, 'Next ›'),
         h('button', { class: 'btn btn-dark', onclick: () => window.print() }, 'Print / Save PDF'))),
+    h('div', { class: 'tabs no-print' }, Object.values(SERIES).map((s) =>
+      h('button', { class: s === series ? 'active' : '', 'data-series': s.id, onclick: () => navigate(`/admin/answers/${codeIn(s, 1)}`) }, s.label))),
     keyArea, out);
   await load();
 }

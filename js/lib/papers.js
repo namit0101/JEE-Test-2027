@@ -28,7 +28,12 @@ export function rng(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const r = {
+  return withHelpers(next);
+}
+
+/** int, pick and shuffle on top of a random function. */
+export function withHelpers(next) {
+  return {
     next,
     int: (lo, hi) => lo + Math.floor(next() * (hi - lo + 1)),
     pick: (arr) => arr[Math.floor(next() * arr.length)],
@@ -38,7 +43,6 @@ export function rng(seed) {
       return a2;
     },
   };
-  return r;
 }
 
 // ---------------- formatting helpers ----------------
@@ -536,7 +540,7 @@ export const TEMPLATES = {
 };
 
 // ---------------- builders ----------------
-function buildMcq(r, t, subject, position) {
+export function buildMcq(r, t, subject, position) {
   const f = (v) => (typeof v === 'number' ? fmt(v) + (t.unit || '') : String(v));
   const correct = f(t.ans);
   const cands = r.shuffle((t.wrong || []).filter((v) => v !== null && v !== undefined && !(typeof v === 'number' && !Number.isFinite(v))).map(f));

@@ -9,9 +9,13 @@ import { OWNER, mailLink, telLink } from '../js/lib/site-info.js';
 import { TEXT, LANGS, t, setLang, storedLang, getLang, nameOf } from '../js/lib/i18n.js';
 import { validateStudyProfile, boardsForState, combosForClass, isStudyProfileComplete, hasStudyInput, STUDY_ERRORS } from '../js/lib/study-profile.js';
 import { SEED_LOOKUPS } from '../js/api/demo-seed.js';
+import { generateNeetPaper } from '../js/lib/neet/papers.js';
+import { paperByCode } from '../js/lib/paper-sets.js';
+import { SERIES, codeIn, numberIn, seriesOf, seriesOfExam, setInstructions } from '../js/lib/series.js';
+import { chapterOfTheDay } from '../js/views/student/hub.js';
 import { TEST_KEYS, loadTests, makeSheet, markSheet, isNew, myPractice, savePractice } from '../js/lib/practice.js';
 import { videoLink } from '../js/lib/videos.js';
-import { COURSE_KEYS, loadCourse, chaptersOf, findChapter, boardStudyState, subjectsOf, hasContent } from '../js/lib/board-study.js';
+import { COURSE_KEYS, loadCourse, loadNotes, chaptersOf, findChapter, boardStudyState, subjectsOf, hasContent } from '../js/lib/board-study.js';
 
 const out = document.getElementById('out');
 const results = { pass: 0, fail: 0, failures: [] };
@@ -236,7 +240,7 @@ suite(`Question paper sets (${SET_COUNT} sets × 75 questions)`, (test) => {
 });
 
 suite('Demo backend: full student journey (register → pay → exam → resume → submit → summary → result)', async (test) => {
-  const DB_KEY = 'jee2027-demo-db-v4';
+  const DB_KEY = 'jee2027-demo-db-v5';
   const backupDb = localStorage.getItem(DB_KEY);
   const backupSession = sessionStorage.getItem('jee2027-demo-session');
   localStorage.removeItem(DB_KEY);
@@ -256,9 +260,9 @@ suite('Demo backend: full student journey (register → pay → exam → resume 
     await rejects(api.admin.dashboard(), /Admins only/);
     await rejects(api.admin.paperAnswers('JEE27-001'), /Admins only/);
   });
-  test('100 paid paper sets are listed; starting without credits is refused', async () => {
+  test('200 paid paper sets (100 JEE, 100 NEET) are listed; starting without credits is refused', async () => {
     const exams = await api.student.myExams();
-    eq(exams.filter((e) => e.is_paid).length, 100);
+    eq(exams.filter((e) => e.is_paid).length, 200);
     setExam = exams.find((e) => e.paper_code === 'JEE27-005');
     await rejects(api.student.startExam(setExam.id), /NO_CREDITS/);
   });
@@ -717,15 +721,16 @@ suite('Phase 1: screens, end to end (demo mode)', async (test) => {
     root.remove(); await restore();
   });
 
-  test('student home: CBSE student sees the two sections and a link to Board Study; a student without details is asked for them', async () => {
+  test('student home: CBSE student sees every section and a link to Board Study; a student without details is asked for them', async () => {
     const { default: hub } = await import('../js/views/student/hub.js');
     setLang('en');
     await api.auth.signIn('student1@demo.local', 'Student@2027');
     let root = box();
     await hub(root, { profile: await api.auth.currentProfile(), navigate: () => {} });
-    eq([...root.querySelectorAll('[data-section]')].map((s) => s.dataset.section), ['board', 'competitive']);
+    eq([...root.querySelectorAll('[data-section]')].map((s) => s.dataset.section), ['board', 'jee', 'neet', 'tests', 'classes', 'results']);
     eq(root.querySelector('[data-test="open-board"]').getAttribute('href'), '#/board', 'CBSE student can open Board Study');
     eq(root.querySelector('[data-test="open-jee"]').getAttribute('href'), '#/student', 'JEE Main dashboard link unchanged');
+    eq(root.querySelector('[data-test="open-neet"]').getAttribute('href'), '#/student/neet');
     assert(root.textContent.includes('Class 12') && root.textContent.includes('PCM'), 'summary shows class and subjects');
     root.remove();
     await api.auth.signOut();
@@ -761,7 +766,7 @@ suite('Phase 1: screens, end to end (demo mode)', async (test) => {
     root.remove();
     const home = box();
     await hub(home, { profile: p, navigate: () => {} });
-    assert(home.querySelector('h2').textContent === 'बोर्ड की पढ़ाई', 'home in Hindi');
+    assert(home.querySelector('[data-section="board"] h2').textContent === 'बोर्ड की पढ़ाई', 'home in Hindi');
     assert(home.querySelector('[data-test="board-note"]').textContent.includes('CBSE के बाद'), 'non-pilot board note');
     assert(!home.querySelector('[data-test="open-board"]'), 'no Board Study link for a board without content');
     home.remove(); await restore();
@@ -996,9 +1001,9 @@ suite('Phase 3: Boards and Tests screens', async (test) => {
   });
   test('Tests page: upcoming exams link to official sites, and categories open exam pages', async () => {
     const root = await show(tests.default);
-    eq([...root.querySelectorAll('.strip-name')].map((a) => a.getAttribute('href')), ['#/tests/jee-main', '#/tests/class-10', '#/tests/class-12']);
-    eq([...root.querySelectorAll('[data-test="upcoming"] a[target]')].map((a) => new URL(a.href).host), ['jeemain.nta.nic.in', 'www.cbse.gov.in', 'www.cbse.gov.in']);
-    eq(root.querySelectorAll('[data-category]').length, 2);
+    eq([...root.querySelectorAll('.strip-name')].map((a) => a.getAttribute('href')), ['#/tests/jee-main', '#/tests/neet', '#/tests/class-10', '#/tests/class-12']);
+    eq([...root.querySelectorAll('[data-test="upcoming"] a[target]')].map((a) => new URL(a.href).host), ['jeemain.nta.nic.in', 'neet.nta.nic.in', 'www.cbse.gov.in', 'www.cbse.gov.in']);
+    eq(root.querySelectorAll('[data-category]').length, 3);
   });
   test('JEE cards show questions, marks, time and Attempt; 12 at a time', async () => {
     await api.auth.signIn('student1@demo.local', 'Student@2027');
@@ -1018,5 +1023,126 @@ suite('Phase 3: Boards and Tests screens', async (test) => {
   });
 });
 
-run();
+// =====================================================================
+suite('NEET paper sets (100 sets × 180 questions)', (test) => {
+  const check = (p) => {
+    const by = (s) => p.questions.filter((q) => q.subject === s).length;
+    eq([p.questions.length, by('physics'), by('chemistry'), by('biology')], [180, 45, 45, 90], p.code);
+    eq(new Set(p.questions.map((q) => q.content)).size, 180, `${p.code} repeats a question`);
+    for (const q of p.questions) {
+      assert(q.qtype === 'mcq' && q.options.length === 4 && new Set(q.options).size === 4, `${p.code}: options`);
+      assert(q.correct_option >= 0 && q.correct_option < 4 && q.solution, `${p.code}: key and method`);
+      assert(!/NaN|undefined|Infinity/.test(q.content + q.options.join() + q.solution), `${p.code}: bad number`);
+    }
+  };
+  test('all 100 demo-key sets are valid', () => { for (let n = 1; n <= 100; n++) check(generateNeetPaper(n, { salt: DEMO_SALT })); });
+  test('all 100 sets are also valid with a different secret key', () => { for (let n = 1; n <= 100; n++) check(generateNeetPaper(n, { salt: 'another-secret-key-2027' })); });
+  test('same key gives the same paper; another key gives another paper', () => {
+    const sig = (salt) => JSON.stringify(generateNeetPaper(7, { salt }).questions.map((q) => [q.content, q.correct_option]));
+    eq(sig('a-key-of-16-chars'), sig('a-key-of-16-chars')); assert(sig('a-key-of-16-chars') !== sig('b-key-of-16-chars'));
+  });
+  test('codes find the right series and paper', () => {
+    eq([codeIn(SERIES.neet, 7), numberIn(SERIES.neet, 'neet27-007'), numberIn(SERIES.jee, 'NEET27-007')], ['NEET27-007', 7, null]);
+    for (const c of ['NEET27-000', 'NEET27-101', 'NEET27-1', '', null]) eq(seriesOf(c), null, String(c));
+    eq(paperByCode('NEET27-003').questions.length, 180); eq(paperByCode('JEE27-003').questions.length, 75);
+    eq(seriesOfExam({ name: 'JEE Main demo' }).id, 'jee'); eq(seriesOfExam({ name: 'NEET practice' }).id, 'neet');
+  });
+  test('the pattern is not called official', () => {
+    const text = setInstructions(SERIES.neet);
+    assert(/not published yet/.test(text) && !/official/i.test(text));
+  });
+  test('help guide understands NEET codes', () => {
+    eq(parsePaperNo('where is NEET27-014'), 14); eq(codeOf(14, 'neet'), 'NEET27-014');
+    eq(reply('NEET27-014', { role: 'student' }).lookup, { type: 'code', no: 14, series: 'neet' });
+    assert(reply('neet exam pattern').lines.join(' ').includes('180 MCQs'));
+  });
+});
 
+suite('NEET in the app (demo backend)', (test) => {
+  test('a student takes a NEET set: no keys in the paper, subject order, score out of 720', async () => {
+    const DB = 'jee2027-demo-db-v5', SES = 'jee2027-demo-session';
+    const oldDb = localStorage.getItem(DB), oldSes = sessionStorage.getItem(SES);
+    localStorage.removeItem(DB);
+    try {
+      const { createDemoApi } = await import('../js/api/demo.js');
+      const api = createDemoApi();
+      const email = `neet${Date.now()}@demo.local`;
+      await api.auth.register({ email, password: 'Testing@123', full_name: 'Neet Student' });
+      await api.auth.signIn('admin@demo.local', 'Admin@2027');
+      const keys = await api.admin.paperAnswers('NEET27-002');
+      await api.auth.signIn(email, 'Testing@123');
+      await rejects(api.admin.paperAnswers('NEET27-002'), /Admins only/);
+      const exams = await api.student.myExams();
+      const sets = exams.filter((e) => seriesOf(e.paper_code) === SERIES.neet);
+      eq(sets.length, 100);
+      const e = sets.find((x) => x.paper_code === 'NEET27-002');
+      eq(e.question_count, 180);
+      await rejects(api.student.startExam(e.id), /NO_CREDITS/);
+      await api.student.demoPay('PACK5', true);
+      const id = (await api.student.startExam(e.id)).attempt_id;
+      const paper = await api.student.getPaper(id);
+      eq(paper.questions.length, 180);
+      eq([...new Set(paper.questions.map((q) => q.subject))], ['physics', 'chemistry', 'biology'], 'order');
+      for (const q of paper.questions) assert(!('correct_option' in q) && !('solution' in q), 'key leaked');
+      const keyFor = (q) => keys.find((k) => k.content === q.content).correct_option;
+      const bio = paper.questions.filter((q) => q.subject === 'biology').slice(0, 3);
+      for (const [i, q] of bio.entries()) await api.student.saveResponse(id, q.id, { selected_option: i < 2 ? keyFor(q) : (keyFor(q) + 1) % 4 });
+      await api.student.submit(id);
+      const r = await api.student.myResult(id);
+      eq([r.score, r.max_score, r.correct, r.incorrect, r.unanswered], [7, 720, 2, 1, 177]);
+      eq([r.subject_scores.biology.score, r.subject_scores.biology.max], [7, 360]);
+    } finally {
+      if (oldDb === null) localStorage.removeItem(DB); else localStorage.setItem(DB, oldDb);
+      if (oldSes === null) sessionStorage.removeItem(SES); else sessionStorage.setItem(SES, oldSes);
+    }
+  });
+});
+
+suite('Full chapter notes', (test) => {
+  test('every chapter has full notes with headings, an example and a picture in words', async () => {
+    let n = 0;
+    for (const key of COURSE_KEYS) {
+      const [subject, cls] = key.split('-');
+      const [course, full] = [await loadCourse('CBSE', subject, cls), await loadNotes(subject, cls)];
+      const all = chaptersOf(course);
+      eq(Object.keys(full).map(Number), all.map((c) => c.no), key);
+      for (const c of all) {
+        n++;
+        const parts = full[c.no], where = `${key} chapter ${c.no}`;
+        assert(parts.length >= 3, `${where}: ${parts.length} parts`);
+        assert(parts.every((p) => p.title && p.text.length), `${where}: empty part`);
+        assert(parts.some((p) => p.examples.length), `${where}: no example`);
+        assert(parts.some((p) => p.pictures.length), `${where}: no picture`);
+        const words = parts.flatMap((p) => [...p.text, ...p.examples, ...p.pictures]).join(' ').split(/\s+/).length;
+        assert(words >= 180, `${where}: only ${words} words`);
+      }
+    }
+    eq(n, 134);
+  });
+  test('formulas are closed and render without errors; no HTML in the text', async () => {
+    const bad = [];
+    for (const key of COURSE_KEYS) {
+      const full = await loadNotes(...key.split('-'));
+      for (const [no, parts] of Object.entries(full)) for (const line of parts.flatMap((p) => [p.title, ...p.text, ...p.examples, ...p.pictures])) {
+        if ((line.match(/\$/g) || []).length % 2 || /<\/?[a-z]/i.test(line)) bad.push(`${key} ${no}: ${line.slice(0, 60)}`);
+        const bits = line.split('$');
+        bits.forEach((x, i) => {
+          if (i % 2) { try { window.katex.renderToString(x, { throwOnError: true, strict: false }); } catch (e) { bad.push(`${key} ${no}: ${x} — ${e.message.slice(0, 80)}`); } }
+          else if (/\\[a-z]/i.test(x)) bad.push(`${key} ${no}: LaTeX outside a formula: ${x.slice(0, 60)}`);
+        });
+      }
+    }
+    eq(bad, []);
+  });
+});
+
+suite('Home page: chapter of the day', (test) => {
+  test('stays the same for a day, changes the next day, and copes with no subjects', async () => {
+    const courses = [await loadCourse('CBSE', 'physics', 12), await loadCourse('CBSE', 'chemistry', 12)];
+    eq(chapterOfTheDay(courses, 100), chapterOfTheDay(courses, 100));
+    assert(chapterOfTheDay(courses, 100).name !== chapterOfTheDay(courses, 101).name);
+    eq(chapterOfTheDay([], 100), null);
+  });
+});
+
+run();

@@ -1,7 +1,7 @@
 // Published result: score, percentage, rank, subject-wise marks, answers and solutions.
 import { api } from '../../api/index.js';
 import { h, mount, badge, fmtDate, emptyState } from '../../lib/dom.js';
-import { SUBJECTS, SUBJECT_LABEL } from '../../lib/scoring.js';
+import { ALL_SUBJECTS as SUBJECTS, SUBJECT_LABEL } from '../../lib/scoring.js';
 import { answerCard } from '../admin/results.js';
 
 export default async function result(root, { params, navigate }) {

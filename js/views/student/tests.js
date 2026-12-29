@@ -4,13 +4,15 @@ import { h, mount, emptyState } from '../../lib/dom.js';
 import { t } from '../../lib/i18n.js';
 import { loadCourse, chaptersOf } from '../../lib/board-study.js';
 import { loadTests, myPractice, isNew, TEST_KEYS, TEST_MINUTES, TESTS_ADDED } from '../../lib/practice.js';
+import { SERIES, seriesOf, seriesOfExam, numberIn } from '../../lib/series.js';
 import { examState, startPaper } from './home.js';
 import { back, head, subjectName } from './board.js';
 
 // No exam dates are typed here: each exam links to the official page that has them.
 const CBSE_DATES = 'https://www.cbse.gov.in/cbsenew/examination_circular.html';
 const EXAMS = {
-  'jee-main': { name: () => 'JEE Main 2027', category: 'engineering', official: 'https://jeemain.nta.nic.in/' },
+  'jee-main': { name: () => 'JEE Main 2027', category: 'engineering', series: SERIES.jee, official: 'https://jeemain.nta.nic.in/' },
+  neet: { name: () => SERIES.neet.title, category: 'medical', series: SERIES.neet, official: 'https://neet.nta.nic.in/' },
   'class-10': { name: () => `CBSE ${t('sp.class_n', { n: 10 })}`, category: 'boards', classLevel: 10, official: CBSE_DATES },
   'class-12': { name: () => `CBSE ${t('sp.class_n', { n: 12 })}`, category: 'boards', classLevel: 12, official: CBSE_DATES },
 };
@@ -48,16 +50,16 @@ export default async function tests(root) {
       h('div', { class: 'exam-strip' }, Object.entries(EXAMS).map(([id, e]) => h('div', { class: 'card' },
         h('a', { class: 'strip-name', href: link(id) }, e.name()),
         h('a', { class: 'small', href: e.official, target: '_blank', rel: 'noopener noreferrer' }, t('ts.official_dates')))))),
-    ['engineering', 'boards'].map((cat) => h('section', { 'data-category': cat }, h('h2', {}, t(`ts.cat_${cat}`)),
+    ['engineering', 'medical', 'boards'].map((cat) => h('section', { 'data-category': cat }, h('h2', {}, t(`ts.cat_${cat}`)),
       h('div', { class: 'exam-list' }, Object.entries(EXAMS).filter(([, e]) => e.category === cat).map(([id, e]) =>
         h('div', { class: 'exam-card' }, h('h3', {}, e.name()),
-          h('p', { class: 'muted' }, t(cat === 'boards' ? 'ts.boards_desc' : 'ts.jee_desc')),
+          h('p', { class: 'muted' }, t(`ts.${cat === 'boards' ? 'boards' : e.series.id}_desc`)),
           h('div', { class: 'actions' }, h('a', { class: 'btn btn-primary', href: link(id) }, t('ts.see_tests')))))))));
 }
 
-async function jeeCards(navigate) {
+async function paperCards(series, navigate) {
   const [exams, account] = await Promise.all([api.student.myExams(), api.student.account()]);
-  return exams.map((e) => () => {
+  return exams.filter((e) => seriesOfExam(e) === series).map((e) => () => {
     const st = examState(e);
     const go = (label, path, cls = '') => h('button', { class: `btn ${cls}`, onclick: () => navigate(path) }, label);
     const action = st === 'available' ? h('button', { class: 'btn btn-accent', onclick: () => startPaper(e, account, navigate) }, t('ts.attempt'))
@@ -65,11 +67,11 @@ async function jeeCards(navigate) {
       : st === 'completed' && e.attempt ? go(t('ts.result'), `/student/${e.results_published ? 'result' : 'summary'}/${e.attempt.id}`)
       : h('span', { class: 'muted' }, t(st === 'upcoming' ? 'ts.not_open' : 'ts.closed'));
     return testCard({
-      exam: 'JEE Main 2027', name: e.paper_code ? `${t('ts.mock')} ${Number(e.paper_code.split('-')[1])}` : e.name,
+      exam: series.title, name: seriesOf(e.paper_code) ? `${t('ts.mock')} ${numberIn(series, e.paper_code)}` : e.name,
       fresh: !e.attempt && isNew(e.start_at, Date.parse(e.server_now)), attempts: e.attempt ? 1 : 0,
       tags: h('span', { class: 'badge' }, t(!e.is_paid ? 'ts.free' : e.unlocked ? 'ts.unlocked' : 'ts.paid')),
-      // Only the paper sets have fixed marks (75 questions of 4). An admin can change them in other exams.
-      facts: [[t('ts.questions'), e.question_count], e.paper_code ? [t('ts.max_marks'), 300] : null, [t('ts.time'), t('ts.minutes', { n: e.duration_minutes })]].filter(Boolean),
+      // Only the paper sets have fixed marks. An admin can change them in other exams.
+      facts: [[t('ts.questions'), e.question_count], seriesOf(e.paper_code) ? [t('ts.max_marks'), series.marks] : null, [t('ts.time'), t('ts.minutes', { n: e.duration_minutes })]].filter(Boolean),
       action,
     });
   });
@@ -91,7 +93,7 @@ export async function examTests(root, { profile, params, navigate }) {
   const exam = Object.hasOwn(EXAMS, params.exam) ? EXAMS[params.exam] : null;
   if (!exam) { mount(root, back('/tests', t('nav.tests')), emptyState(t('ts.none'))); return; }
   const top = [back('/tests', t('nav.tests')), head(exam.name(), t('ts.pick'))];
-  if (!exam.classLevel) { mount(root, top, cardGrid(await jeeCards(navigate))); return; }
+  if (!exam.classLevel) { mount(root, top, cardGrid(await paperCards(exam.series, navigate))); return; }
 
   const subjects = TEST_KEYS.filter((k) => k.endsWith(`-${exam.classLevel}`)).map((k) => k.split('-')[0]);
   const list = h('div');
