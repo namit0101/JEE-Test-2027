@@ -3,6 +3,7 @@ import { api, IS_DEMO } from './api/index.js';
 import { h, mount, toast, errorText, loading, confirmDialog } from './lib/dom.js';
 import { initGuide, setGuideVisible, resetGuide } from './lib/guide-bot.js';
 import { t, setLang, storedLang } from './lib/i18n.js';
+import { BRAND } from './lib/site-info.js';
 import { AFTER_LANG_KEY } from './views/language.js';
 
 const app = document.getElementById('app');
@@ -147,8 +148,8 @@ function shell(path) {
   return h('header', { class: 'topbar' },
     h('div', { class: 'topbar-inner' },
       h('a', { class: 'brand', href: '#' + home() },
-        h('img', { src: 'assets/dtc-logo.png', alt: 'Design to Cost logo' }),
-        h('span', {}, 'JEE Main 2027', h('small', {}, profile.role === 'admin' ? 'Admin Panel · Design to Cost' : 'Student Portal · Design to Cost'))),
+        h('img', { src: 'assets/dtc-logo.png', alt: `${BRAND.name} logo` }),
+        h('span', {}, BRAND.name, h('small', {}, profile.role === 'admin' ? `Admin Panel · ${BRAND.tagline}` : `Student Portal · ${BRAND.tagline}`))),
       h('button', { class: 'btn btn-sm menu-toggle', 'aria-label': 'Menu', onclick: () => navEl.classList.toggle('open') }, '☰'),
       navEl,
       h('div', { class: 'user-chip' },
@@ -163,8 +164,8 @@ function publicShell(path) {
   return h('header', { class: 'topbar' },
     h('div', { class: 'topbar-inner' },
       h('a', { class: 'brand', href: '#/about' },
-        h('img', { src: 'assets/dtc-logo.png', alt: 'Design to Cost logo' }),
-        h('span', {}, 'JEE Main 2027', h('small', {}, 'By a student, for students · Design to Cost'))),
+        h('img', { src: 'assets/dtc-logo.png', alt: `${BRAND.name} logo` }),
+        h('span', {}, BRAND.name, h('small', {}, `By a student, for students · ${BRAND.tagline}`))),
       h('button', { class: 'btn btn-sm menu-toggle', 'aria-label': 'Menu', onclick: () => navEl.classList.toggle('open') }, '☰'),
       navEl,
       h('div', { class: 'user-chip' },

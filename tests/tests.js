@@ -1200,6 +1200,16 @@ suite('NDA and CUET paper sets (100 NDA Maths, 100 NDA GAT, 100 CUET)', (test) =
   });
 });
 
+suite('Site name', (test) => {
+  test('the tab title matches BRAND, and no page still shows the old name', async () => {
+    const { BRAND } = await import('../js/lib/site-info.js');
+    eq([BRAND.name, BRAND.tagline], ['Direct To Career', 'Mentorship For Future Growth']);
+    const page = await (await fetch('../index.html')).text();
+    assert(page.includes(`<title>${BRAND.name} | ${BRAND.tagline}</title>`), 'tab title');
+    for (const f of ['app.js', 'views/auth.js', 'views/language.js', 'views/public.js', 'views/admin/dashboard.js']) assert(!/Design to Cost/i.test(await (await fetch(`../js/${f}`)).text()), f);
+  });
+});
+
 suite('NDA and CUET in the app (demo backend)', async (test) => {
   const DB = 'jee2027-demo-db-v6', SES = 'jee2027-demo-session';
   const oldDb = localStorage.getItem(DB), oldSes = sessionStorage.getItem(SES);

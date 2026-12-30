@@ -9,7 +9,7 @@
 export const CONFIG = {
   SUPABASE_URL: '',        // e.g. 'https://abcdefghijkl.supabase.co'
   SUPABASE_ANON_KEY: '',   // Project Settings -> API -> anon public key
-  APP_NAME: 'JEE Main 2027 — Examination Portal',
+  APP_NAME: 'Direct To Career — Mentorship For Future Growth',
 
   // Payments. UPI: students pay to this UPI ID (QR code or UPI app), enter the
   // 12-digit UTR / reference number, and an admin approves it under

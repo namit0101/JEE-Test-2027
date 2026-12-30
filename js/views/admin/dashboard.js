@@ -2,6 +2,7 @@ import { api } from '../../api/index.js';
 import { h, mount, emptyState } from '../../lib/dom.js';
 import { ALL_SUBJECTS as SUBJECTS, SUBJECT_LABEL, SUBJECT_SHORT, percentage } from '../../lib/scoring.js';
 import { donut, legend, columns, COLORS, SUBJECT_COLOR } from '../../lib/charts.js';
+import { BRAND } from '../../lib/site-info.js';
 
 const stat = (icon, label, value, sub) => h('div', { class: 'stat stat-icon' }, h('span', { class: 'ico', 'aria-hidden': 'true' }, icon),
   h('div', {}, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value ?? '—'), sub ? h('div', { class: 'sub' }, sub) : null));
@@ -37,7 +38,7 @@ export default async function dashboard(root) {
   mount(root,
     h('section', { class: 'hero-panel hero-admin' },
       h('div', { class: 'hero-text' }, h('span', { class: 'pill' }, 'ADMIN CONTROL CENTRE'),
-        h('h1', {}, 'JEE Main 2027 — Examination Management'),
+        h('h1', {}, `${BRAND.name} — Examination Management`),
         h('p', {}, `${d.students} students · ${d.exams} examinations · ${d.questions} questions in the bank`),
         h('div', { class: 'toolbar' },
           h('a', { class: 'btn btn-accent btn-lg', href: '#/admin/exams' }, '+ New examination'),

@@ -2,6 +2,9 @@
 // Edit here only: every page reads from this one place.
 // Everything in this file is PUBLIC: it is shown to every visitor.
 
+/** The site's own name and tagline (header, sign-in page, footer). The browser-tab title is in index.html: change it there too. */
+export const BRAND = { name: 'Direct To Career', tagline: 'Mentorship For Future Growth' };
+
 export const OWNER = {
   name: 'Namit Shukla',
   role: 'Student · Creator of this portal',

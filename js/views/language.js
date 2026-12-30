@@ -3,6 +3,7 @@
 import { api } from '../api/index.js';
 import { h, mount, toast, errorText } from '../lib/dom.js';
 import { t, getLang, setLang, storedLang } from '../lib/i18n.js';
+import { BRAND } from '../lib/site-info.js';
 
 export const AFTER_LANG_KEY = 'app-after-lang';
 
@@ -42,7 +43,7 @@ export default async function languageScreen(root, { profile, navigate }) {
 
   mount(root, h('div', { class: 'lang-page' },
     h('div', { class: 'card lang-card', role: 'group', 'aria-labelledby': 'lang-title' },
-      h('img', { src: 'assets/dtc-logo.png', alt: 'Design to Cost logo', class: 'lang-logo' }),
+      h('img', { src: 'assets/dtc-logo.png', alt: `${BRAND.name} logo`, class: 'lang-logo' }),
       title, sub,
       h('div', { class: 'lang-grid' }, en, hi),
       go)));

@@ -1,6 +1,6 @@
 // Public pages, open to everyone (signed in or not): the overview / About page and Contact Us.
 import { h, mount, field, formData, toast } from '../lib/dom.js';
-import { OWNER, telLink, mailLink, initials } from '../lib/site-info.js';
+import { BRAND, OWNER, telLink, mailLink, initials } from '../lib/site-info.js';
 import { openGuide } from '../lib/guide-bot.js';
 import { SECTIONS } from '../lib/series.js';
 
@@ -67,11 +67,11 @@ export async function overview(root, { profile }) {
           h('p', {}, 'I made this portal as a student who knows how much practising in the real exam format matters. If something is confusing or you find a mistake in a question, please tell me — I read every message.'),
           h('ul', { class: 'maker-contact' },
             h('li', {}, '📞 ', h('a', { href: telLink() }, OWNER.phoneDisplay)),
-            h('li', {}, '✉️ ', h('a', { href: mailLink('JEE 2027 portal') }, OWNER.email))),
+            h('li', {}, '✉️ ', h('a', { href: mailLink(BRAND.name) }, OWNER.email))),
           h('a', { class: 'btn btn-primary', href: '#/contact' }, 'Contact me')))),
 
     h('footer', { class: 'ov-footer' },
-      h('span', {}, `Made by ${OWNER.name}, a student, for students · Powered by Design to Cost (DTC)`),
+      h('span', {}, `Made by ${OWNER.name}, a student, for students · ${BRAND.name}: ${BRAND.tagline}`),
       h('span', {}, h('a', { href: '#/about' }, 'About'), ' · ', h('a', { href: '#/contact' }, 'Contact us'))));
 }
 
@@ -110,10 +110,10 @@ export async function contact(root, { profile }) {
       h('p', {}, `Questions, payment problems or a mistake in a paper? Reach ${OWNER.name} directly.`))),
     h('div', { class: 'contact-grid' },
       card('📞', 'Call', h('a', { href: telLink() }, OWNER.phoneDisplay), 'Tap to call from your phone'),
-      card('✉️', 'Email', h('a', { href: mailLink('JEE 2027 portal') }, OWNER.email), 'I reply as soon as I can'),
+      card('✉️', 'Email', h('a', { href: mailLink(BRAND.name) }, OWNER.email), 'I reply as soon as I can'),
       card('💬', 'Quick help', h('button', { class: 'btn btn-sm btn-accent', type: 'button', onclick: () => openGuide() }, 'Ask the help guide'), 'Finding your test, payments, resume')),
     h('div', { class: 'card' }, h('h2', {}, 'Send a message'), form),
     h('footer', { class: 'ov-footer' },
-      h('span', {}, `Made by ${OWNER.name}, a student, for students · Powered by Design to Cost (DTC)`),
+      h('span', {}, `Made by ${OWNER.name}, a student, for students · ${BRAND.name}: ${BRAND.tagline}`),
       h('span', {}, h('a', { href: '#/about' }, 'About'), ' · ', h('a', { href: '#/contact' }, 'Contact us'))));
 }

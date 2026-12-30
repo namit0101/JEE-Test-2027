@@ -3,7 +3,7 @@
 Read `HANDOFF.md` (status) and `docs/ROADMAP.md` (what next) before starting any work.
 
 ## What this is
-An online JEE Main mock-exam portal made by Namit Shukla, a student (their name, phone and email are shown publicly on the About and Contact pages from `js/lib/site-info.js`), with DTC (app.dtcmfg.com) branding. It is plain HTML/CSS/JS in one page,
+An online JEE Main mock-exam portal made by Namit Shukla, a student (their name, phone and email are shown publicly on the About and Contact pages from `js/lib/site-info.js`), named **Direct To Career** ("Mentorship For Future Growth"; `BRAND` in `js/lib/site-info.js`). It is plain HTML/CSS/JS in one page,
 `index.html` plus `js/` modules, with no build step. The backend is Supabase (Auth, Postgres with row-level security, Edge Functions). Hosting is Vercel. The code is on GitHub at `namit0101/JEE-Test-2027`, branch `main`.
 When `js/config.js` has no `SUPABASE_URL`, the app runs in **demo mode** with a localStorage backend (`js/api/demo.js`).
 

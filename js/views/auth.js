@@ -4,6 +4,7 @@ import { h, mount, field, formData, toast, errorText } from '../lib/dom.js';
 import { t, getLang } from '../lib/i18n.js';
 import { validateStudyProfile } from '../lib/study-profile.js';
 import { studyFields } from './study-form.js';
+import { BRAND } from '../lib/site-info.js';
 
 function layout(root, card) {
   mount(root, h('div', { class: 'auth-wrap' },
@@ -20,8 +21,8 @@ function layout(root, card) {
       h('div', { class: 'auth-links' }, 'Made by a student, for students · ',
         h('a', { href: '#/about' }, 'About this site'), ' · ', h('a', { href: '#/contact' }, 'Contact us'))),
     h('section', { class: 'auth-panel' }, h('div', { class: 'auth-card' },
-      h('a', { class: 'brand', href: '#/login' }, h('img', { src: 'assets/dtc-logo.png', alt: 'Design to Cost logo' }),
-        h('span', {}, 'JEE Main 2027', h('small', {}, 'Examination Portal · Design to Cost'))),
+      h('a', { class: 'brand', href: '#/login' }, h('img', { src: 'assets/dtc-logo.png', alt: `${BRAND.name} logo` }),
+        h('span', {}, BRAND.name, h('small', {}, `Examination Portal · ${BRAND.tagline}`))),
       card))));
 }
 
